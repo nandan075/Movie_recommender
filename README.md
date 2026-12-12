@@ -1,144 +1,45 @@
-# Movie Recommender
+# CineMatch
 
-A Machine Learning Movie Recommendation System built with Flask and deployed as a web application.
+CineMatch builds a multilingual movie catalogue and evaluates semantic retrieval, biased matrix factorization, and two LightGBM LambdaRank models on historical MovieLens interactions. Its catalogue keeps linked movies, TMDB-only movies, MovieLens-only movies, and unrated titles. This repository contains the ML pipeline and Kaggle notebooks.
 
-## Overview
+## Datasets
 
-This project implements a movie recommendation engine that uses content-based filtering to suggest movies to users based on their preferences. The application analyzes movie metadata and leverages machine learning similarity algorithms to provide personalized recommendations.
+| Dataset | Kaggle identifier | Required files |
+| --- | --- | --- |
+| [TMDB Movies Daily Updates](https://www.kaggle.com/datasets/alanvourch/tmdb-movies-daily-updates) | `alanvourch/tmdb-movies-daily-updates/versions/1090` | `TMDB_all_movies.csv`. The loader also records `etl_state.json` when present. |
+| [MovieLens 32M mirror](https://www.kaggle.com/datasets/liuweiq/movielens-32m-2023-10) | `liuweiq/movielens-32m-2023-10/versions/2` | `movies.csv`, `ratings.csv`, `links.csv`. Optional `tags.csv` adds pre-cutoff text. |
+| [Official GroupLens MovieLens 32M](https://grouplens.org/datasets/movielens/32m/) | Official download fallback | The GroupLens ZIP supplies all four CSVs and the release README. |
 
-## Features
+Acknowledge GroupLens and TMDB when publishing results. GroupLens restricts commercial use and requires any redistribution to retain its original conditions. The TMDB snapshot’s Kaggle license field says Apache 2.0. TMDB’s underlying API terms separately contain a restriction on use of TMDB content in connection with ML or AI. See [dataset documentation](docs/dataset_documentation.md) for the scope of the two sources and the permission to check before running the real TMDB workflow.
 
-- **Content-Based Filtering**: Uses cosine similarity on movie metadata (genres, keywords, cast, and overview) to find similar movies
-- **Web Interface**: User-friendly HTML frontend for easy interaction
-- **Flask Backend**: Lightweight and efficient Python backend
-- **Deployed Application**: Ready-to-deploy web application
-- **Fast Recommendations**: Sub-1 second response time for recommendations
+## Run on Kaggle
 
-## ML Model
+1. Import each notebook into its own private Kaggle notebook. The notebooks embed their Python source.
+2. In **01**, use **Add Input → Datasets** to attach both pinned sources. Enable Internet for source download fallbacks.
+3. Use **Save Version → Save & Run All** and wait for a complete `manifest.json` in the **Output** tab of each stage.
+4. In each downstream notebook, use **Add Input → Notebook Output** to attach the saved versions in the table. Enable Internet in **02** to download the pinned sentence encoder.
+5. Use the same `smoke` setting in every notebook. Keep dependency installation enabled unless the notebook environment already has the required packages.
 
-**Algorithm**: Content-Based Filtering with Cosine Similarity
+| Notebook | Attach | Accelerator | Output folder under `/kaggle/working` |
+| --- | --- | --- | --- |
+| [01 Data preprocessing](notebooks/01_data_preprocessing.ipynb) | TMDB and MovieLens | CPU | `01_preprocessing/` |
+| [02 Sentence-BERT](notebooks/02_sentence_bert.ipynb) | 01 output | GPU | `02_content/` |
+| [03 Matrix factorization](notebooks/03_matrix_factorization.ipynb) | 01 output | GPU | `03_mf/` |
+| [04 Hybrid LambdaRank](notebooks/04_hybrid_lightgbm_ranker.ipynb) | 01, 02, and 03 outputs from the same run | CPU | `04_hybrid/` |
 
-The recommendation system analyzes movie attributes including:
-- Genres
-- Keywords
-- Cast information
-- Movie overview/synopsis
+See the [Kaggle execution guide](docs/kaggle_execution_guide.md) for exact artifact names, storage and runtime estimates, resume instructions, and output-handle fallbacks.
 
-By calculating cosine similarity between movie feature vectors, the model identifies and recommends the top-5 most similar movies to user selections.
+## Code and evaluation
 
-## Dataset
+- `src/data/` discovers, validates, unifies, and splits both sources.
+- `src/models/` implements content and collaborative retrieval. Movie IDs are aligned across Parquet, NumPy, and FAISS.
+- `src/ranking/` constructs candidate features and fits separate movie and personalized LambdaRank models.
+- `src/evaluation/` builds historical queries, measures performance, and writes comparison plots.
+- `configs/defaults.json` sets shared and stage-level notebook defaults.
+- `tools/build_notebooks.py` regenerates the notebooks from their source. `tests/` contains the CPU smoke suite. Generated datasets and models belong in the ignored `artifacts/` directory for local work.
 
-**Dataset Used**: TMDb (The Movie Database) movies dataset containing 5000+ movies
+Read the [architecture](docs/architecture.md) and [evaluation protocol](docs/evaluation_protocol.md) for the ID, chronology, candidate, and feature contracts. Full-data language coverage and model results are generated when the Kaggle notebooks run.
 
-The dataset includes comprehensive metadata for each movie including genres, cast, keywords, ratings, and descriptions, enabling accurate content-based recommendations.
+## Local verification
 
-## Architecture & Workflow
-
-```
-User Input (Movie Selection)
-        ↓
-Flask Backend Processing
-        ↓
-Preprocessed Movie Data & Feature Extraction
-        ↓
-Cosine Similarity Computation
-        ↓
-Top-5 Similar Movie Recommendations
-        ↓
-Web Interface Display
-```
-
-## Performance & Results
-
-- **Dataset Size**: 5000+ movies
-- **Recommendation Response Time**: <1 second
-- **Output**: Top-5 similar movie recommendations per query
-- **Accuracy**: Content-based matching with cosine similarity scoring
-
-## Tech Stack
-
-- **Backend**: Python, Flask
-- **Frontend**: HTML
-- **ML & Data Processing**: 
-  - Pandas
-  - NumPy
-  - scikit-learn
-- **Deployment**: Render
-
-## Live Application
-
-🎬 **Visit the deployed application**: [Movie Recommender on Render](https://movie-recommender-1-i29d.onrender.com)
-
-## Project Structure
-
-```
-Movie_recommender/
-├── README.md
-├── Procfile
-├── requirements.txt
-├── app.py
-├── templates/
-└── static/
-```
-
-## Installation
-
-1. Clone the repository:
-```bash
-git clone https://github.com/nandan075/Movie_recommender.git
-cd Movie_recommender
-```
-
-2. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-3. Run the application:
-```bash
-python app.py
-```
-
-The application will start locally, typically at `http://localhost:5000`
-
-## Usage
-
-1. Open the web application in your browser
-2. Search for or select a movie
-3. Click to get recommendations
-4. View the top-5 similar movies based on content similarity
-5. Explore different movies and get tailored suggestions
-
-## Deployment
-
-The application is deployed on Render and can be accessed at: https://movie-recommender-1-i29d.onrender.com
-
-To deploy your own instance:
-
-1. Push your code to a GitHub repository
-2. Connect your repository to Render
-3. Configure the deployment settings and deploy
-
-## Requirements
-
-See `requirements.txt` for all dependencies. Key packages include:
-- Flask
-- Pandas
-- NumPy
-- scikit-learn
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit pull requests or open issues for bugs and feature requests.
-
-## License
-
-This project is open source and available under the MIT License.
-
-## Author
-
-[Nandan075](https://github.com/nandan075)
-
----
-
-For more information or questions, please open an issue on the repository.
+Install the dependencies with `python -m pip install -r requirements.txt`, regenerate with `python tools/build_notebooks.py`, and run `python -m pytest -q`. The tests validate notebook JSON and every Python cell, and execute all four workflows on a synthetic multilingual fixture with CPU FAISS, PyTorch, and LightGBM. Set `CINEMATCH_TEST_ENCODER` to the path of a downloaded MiniLM snapshot to run the fixture with the real encoder. The default fixture encoder is deterministic and requires no model download.

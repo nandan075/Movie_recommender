@@ -1,0 +1,77 @@
+{
+  "common": {
+    "seed": 42,
+    "smoke": false,
+    "input_root": "/kaggle/input",
+    "work_root": "/kaggle/working",
+    "threads": 4,
+    "resume": true,
+    "verify_checksums": true,
+    "zip_limit_mib": 512,
+    "ks": [5, 10, 20],
+    "positive_rating": 4.0,
+    "history_anchors": 3,
+    "min_history": 3,
+    "query_user_limit": 16000,
+    "query_limit": 2500,
+    "input_overrides": {},
+    "notebook_outputs": {}
+  },
+  "01_preprocessing": {
+    "tmdb_kaggle_handle": "alanvourch/tmdb-movies-daily-updates/versions/1090",
+    "attached_tmdb_version": null,
+    "movielens_kaggle_handle": "liuweiq/movielens-32m-2023-10/versions/2",
+    "tmdb_csv": null,
+    "movielens_root": null,
+    "force_official_movielens": false,
+    "csv_chunk_rows": 250000,
+    "smoke_tmdb_rows": 3500,
+    "smoke_ml_movies": 2500,
+    "smoke_ratings_rows": 500000,
+    "split_fractions": [0.60, 0.70, 0.85, 0.925],
+    "max_tags": 10
+  },
+  "02_content": {
+    "require_gpu": true,
+    "mixed_precision": true,
+    "encoder_id": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "encoder_revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+    "encoder_path": null,
+    "max_seq_length": 128,
+    "encode_batch_size": 128,
+    "encode_chunk_rows": 8192,
+    "ivf_min_rows": 50000,
+    "ivf_lists": 2048,
+    "ivf_train_rows": 100000,
+    "ivf_probes": 32,
+    "tfidf_features": 75000
+  },
+  "03_mf": {
+    "require_gpu": true,
+    "mixed_precision": true,
+    "mf_dims": 64,
+    "mf_lr": 0.006,
+    "mf_batch_size": 8192,
+    "mf_epochs": 18,
+    "mf_regularization": 0.0008,
+    "patience": 3,
+    "bias_regularization": 10.0
+  },
+  "04_hybrid": {
+    "candidates_per_source": 100,
+    "weighted_weights": [0.50, 0.40, 0.10],
+    "iterations": 120,
+    "rank_lr": 0.045,
+    "num_leaves": 31,
+    "min_child_samples": 20,
+    "selection_k": 10,
+    "ablation": true
+  },
+  "smoke_overrides": {
+    "common": {"query_user_limit": 1500, "query_limit": 150},
+    "02_content": {"encode_batch_size": 32, "encode_chunk_rows": 512},
+    "03_mf": {"mf_dims": 16, "mf_epochs": 3, "patience": 2},
+    "04_hybrid": {"candidates_per_source": 50, "iterations": 20, "num_leaves": 15,
+                  "min_child_samples": 5}
+  }
+}

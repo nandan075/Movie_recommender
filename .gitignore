@@ -1,15 +1,22 @@
-# Ignore ML model files (too large for GitHub)
-movies.pkl
-similarity.pkl
-
-# Python cache
 __pycache__/
-*.pyc
-
-# Virtual environment (if you create one later)
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.venv/
 venv/
-env/
-
-# System files
-.DS_Store
-Thumbs.db
+.local-deps/
+.encoder-deps/
+.hf-cache/
+.env*
+!.env.example
+/artifacts/*
+!/artifacts/.gitkeep
+*.csv
+*.parquet
+*.pkl
+*.zip
+*.pt
+*.npy
+*.npz
+*.faiss
+*.safetensors
