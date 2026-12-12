@@ -18,8 +18,20 @@ MODULES = ["src.artifacts", "src.data.sources", "src.data.preprocess"]
 EVAL = ["src.evaluation.protocol", "src.evaluation.plots", "src.models.content"]
 INTRO = {
     "01_preprocessing": """# 01 · Unified catalogue and interaction windows
-Attach TMDB and MovieLens using **Add Input**. The loader can download the pinned
-Kaggle datasets and use the official GroupLens archive if MovieLens is unavailable.
+In the Kaggle editor, use **Add Input → Datasets** to attach
+`alanvourch/tmdb-movies-daily-updates` and `liuweiq/movielens-32m-2023-10`.
+Confirm both appear under **Input** before **Save & Run All**. Kaggle only allows
+new dataset attachments in the interactive editor. To attach and pin the exact
+versions below, run these commands in a temporary cell in the interactive editor
+and pin the datasets in the Input sidebar before saving.
+
+```python
+import kagglehub
+kagglehub.dataset_download("alanvourch/tmdb-movies-daily-updates/versions/1090")
+kagglehub.dataset_download("liuweiq/movielens-32m-2023-10/versions/2")
+```
+
+The loader also supports the official GroupLens archive if MovieLens is unavailable.
 It retains original text, missing overviews and movies without ratings. TMDB IDs
 are matched through MovieLens links, with an IMDb conflict check where possible.
 

@@ -15,7 +15,7 @@ Acknowledge GroupLens and TMDB when publishing results. GroupLens restricts comm
 ## Run on Kaggle
 
 1. Import each notebook into its own private Kaggle notebook. The notebooks embed their Python source.
-2. In **01**, use **Add Input → Datasets** to attach both pinned sources. Enable Internet for source download fallbacks.
+2. In the **01** editor, use **Add Input → Datasets** to attach both sources before saving. The notebook introduction gives the interactive commands for the pinned versions. Enable Internet for source download fallbacks.
 3. Use **Save Version → Save & Run All** and wait for a complete `manifest.json` in the **Output** tab of each stage.
 4. In each downstream notebook, use **Add Input → Notebook Output** to attach the saved versions in the table. Enable Internet in **02** to download the pinned sentence encoder.
 5. Use the same `smoke` setting in every notebook. Keep dependency installation enabled unless the notebook environment already has the required packages.

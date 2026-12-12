@@ -6,13 +6,14 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from src.artifacts import read_json
-
 import pandas as pd
+
+from src.artifacts import read_json
 
 TMDB = "alanvourch/tmdb-movies-daily-updates"
 ML_KAGGLE = "liuweiq/movielens-32m-2023-10"
 ML_URL = "https://files.grouplens.org/datasets/movielens/ml-32m.zip"
+TMDB_COLUMNS = {"id", "title", "original_language", "overview"}
 ML_FILES = {
     "movies.csv": {"movieId", "title", "genres"},
     "ratings.csv": {"userId", "movieId", "rating", "timestamp"},
@@ -37,7 +38,7 @@ def select_tmdb(root):
     for candidate in named or Path(root).rglob("*.csv"):
         if candidate.stat().st_size == 0:
             continue
-        if {"id", "title", "original_language", "overview"} <= header(candidate):
+        if TMDB_COLUMNS <= header(candidate):
             files.append(candidate)
     if len(files) > 1:
         raise ValueError(f"Multiple compatible TMDB CSVs under {root}: {files}. Set tmdb_csv explicitly.")
@@ -54,6 +55,17 @@ def select_ml(root):
     if len(folders) > 1:
         raise ValueError(f"Multiple MovieLens releases under {root}: {folders}. Set movielens_root.")
     return folders[0] if folders else None
+
+
+def select_mounted(root, handle, select):
+    owner, slug = handle.split("/")[:2]
+    # An explicit mount root also works when Kaggle exposes it as a symlink.
+    for mount in (root / "datasets" / owner / slug, root / owner / slug, root / slug):
+        if mount.is_dir():
+            selected = select(mount)
+            if selected is not None:
+                return selected
+    return select(root)
 
 
 def download_official(cache):
@@ -107,23 +119,41 @@ def discover(config, work):
     tmdb_downloaded = False
     if source:
         tmdb = Path(source)
-        if not tmdb.is_file() or not {"id", "title", "original_language", "overview"} <= header(tmdb):
+        if not tmdb.is_file() or not TMDB_COLUMNS <= header(tmdb):
             raise ValueError(f"TMDB CSV has the wrong schema or is missing: {tmdb}")
     else:
-        attached = [p for p in root.rglob("tmdb-movies-daily-updates") if p.is_dir()]
-        tmdb = select_tmdb(attached[0] if len(attached) == 1 else root)
+        tmdb = select_mounted(root, tmdb_handle, select_tmdb)
         if tmdb is None:
             import kagglehub
-            tmdb = select_tmdb(kagglehub.dataset_download(tmdb_handle))
+            from kagglehub.exceptions import BackendError
+
+            try:
+                downloaded = kagglehub.dataset_download(tmdb_handle)
+            except BackendError as error:
+                if "cannot be attached in non-interactive sessions" not in str(error).lower():
+                    raise
+                dataset = "/".join(tmdb_handle.split("/")[:2])
+                raise FileNotFoundError(
+                    f"TMDB_all_movies.csv was not found under {root}. Kaggle could not attach "
+                    f"{tmdb_handle} during Save & Run All. Open Notebook 01 in Edit mode, "
+                    f"choose Add Input → Datasets, and attach {dataset} before saving again. "
+                    f"For the exact configured version, run kagglehub.dataset_download({tmdb_handle!r}) "
+                    "in the interactive editor and pin the attached version in the Input panel."
+                ) from None
+            tmdb = select_tmdb(downloaded)
             tmdb_downloaded = True
         if tmdb is None:
             raise FileNotFoundError(f"Could not locate a compatible CSV in {tmdb_handle}")
     ml_root = config.get("movielens_root")
-    ml = select_ml(ml_root or root) if ml_root or not config.get("force_official_movielens") else None
+    ml_handle = config.get("movielens_kaggle_handle")
+    ml = None
+    if ml_root:
+        ml = select_ml(ml_root)
+    elif not config.get("force_official_movielens"):
+        ml = select_mounted(root, ml_handle or ML_KAGGLE, select_ml)
     if ml_root and ml is None:
         raise ValueError(f"Expected a MovieLens release with movies, links and ratings under {ml_root}.")
     md5 = None
-    ml_handle = config.get("movielens_kaggle_handle")
     if ml is None and ml_handle and not config.get("force_official_movielens"):
         import kagglehub
         try:
@@ -137,6 +167,8 @@ def discover(config, work):
     if ml is None:
         ml, md5 = download_official(work / ".source-cache")
     mirror = bool(not md5 and not config["smoke"])
+    print(f"TMDB input: {tmdb}")
+    print(f"MovieLens input: {ml}")
     if mirror:
         validate_mirror(ml)
     etl = tmdb.parent / "etl_state.json"

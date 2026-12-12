@@ -258,6 +258,54 @@ def test_official_archive_checksum_and_file_selection(tmp_path, monkeypatch):
         sources.download_official(tmp_path)
 
 
+@pytest.mark.parametrize("prefix", [(), ("owner",), ("datasets", "owner")])
+def test_discover_uses_kaggle_mounts(tmp_path, monkeypatch, prefix):
+    inputs = tmp_path / "input"
+    fixture = tmp_path / "fixture"
+    dataset(fixture)
+    attached = []
+    for handle, files in (
+        (sources.TMDB, ["TMDB_all_movies.csv"]),
+        (sources.ML_KAGGLE, [*sources.ML_FILES, "tags.csv"]),
+    ):
+        owner, slug = handle.split("/")
+        mount = inputs.joinpath(*(owner if part == "owner" else part for part in prefix), slug)
+        mount.mkdir(parents=True)
+        for filename in files:
+            (fixture / filename).rename(mount / filename)
+        attached.append(mount)
+    hub = types.ModuleType("kagglehub")
+    monkeypatch.setitem(sys.modules, "kagglehub", hub)
+    config = dict(DEFAULTS["common"], **DEFAULTS["01_preprocessing"])
+    config.update(input_root=str(inputs), smoke=True)
+
+    tmdb, ml, _ = sources.discover(config, tmp_path)
+
+    assert tmdb == attached[0] / "TMDB_all_movies.csv"
+    assert ml == attached[1]
+
+
+def test_discover_explains_kaggle_save_attachment_error(tmp_path, monkeypatch):
+    class BackendError(Exception):
+        pass
+
+    def reject_attachment(handle):
+        assert handle == DEFAULTS["01_preprocessing"]["tmdb_kaggle_handle"]
+        raise BackendError("New Datasets cannot be attached in non-interactive sessions.")
+
+    hub = types.ModuleType("kagglehub")
+    hub.dataset_download = reject_attachment
+    exceptions = types.ModuleType("kagglehub.exceptions")
+    exceptions.BackendError = BackendError
+    monkeypatch.setitem(sys.modules, "kagglehub", hub)
+    monkeypatch.setitem(sys.modules, "kagglehub.exceptions", exceptions)
+    config = dict(DEFAULTS["common"], **DEFAULTS["01_preprocessing"])
+    config.update(input_root=str(tmp_path / "input"), smoke=True)
+
+    with pytest.raises(FileNotFoundError, match=r"Add Input.*alanvourch/tmdb-movies-daily-updates"):
+        sources.discover(config, tmp_path)
+
+
 def test_metrics_penalize_missing_candidates_and_manifest_detects_tampering(smoke, tmp_path):
     assert np.allclose(metrics_at([5], {5, 9}, 2), [0.5, 0.5, 1 / (1 + 1 / np.log2(3)), 1, 1])
     stage = "02_content"
