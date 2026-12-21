@@ -1,5 +1,11 @@
 # CineMatch
 
+## Full-stack Phase 1
+
+The [development guide](docs/development_setup.md) covers Docker Compose, native setup, isolated tests and catalogue import. NestJS serves health checks and a canonical-ID movie preview. React displays database titles. FastAPI reports pending model readiness until an approved release is installed.
+
+See the [Phase 1 report](docs/phase1_report.md), [service architecture](docs/fullstack_architecture.md), [database diagram](docs/database_schema.md), [API conventions](docs/api_conventions.md), [catalogue contract](docs/catalog_import.md) and [placement learning notes](docs/phase1_learning_notes.md).
+
 ## Final validation and Python inference
 
 Run [Notebook 08](notebooks/08_final_model_validation.ipynb) with the seven saved outputs. It compares semantic cold-start routes, keeps the Notebook 07 movie and Notebook 04 personalized controls, and exports a verified assembly plan. Full validation and release approval are pending.
