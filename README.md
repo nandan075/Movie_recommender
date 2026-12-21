@@ -1,5 +1,13 @@
 # CineMatch
 
+## Final validation and Python inference
+
+Run [Notebook 08](notebooks/08_final_model_validation.ipynb) with the seven saved outputs. It compares semantic cold-start routes, keeps the Notebook 07 movie and Notebook 04 personalized controls, and exports a verified assembly plan. Full validation and release approval are pending.
+
+Read the [architecture](docs/model_architecture.md), [evaluation and local tests](docs/model_evaluation.md), [Python interface](docs/inference_api.md), [artifact contract](docs/artifact_manifest.md), [Kaggle and assembly instructions](docs/deployment_preparation.md) and [limitations](docs/known_limitations.md).
+
+## Project
+
 CineMatch builds a multilingual movie catalogue and evaluates semantic retrieval, biased matrix factorization, and two LightGBM LambdaRank models on historical MovieLens interactions. Its catalogue keeps linked movies, TMDB-only movies, MovieLens-only movies, and unrated titles. This repository contains the ML pipeline and Kaggle notebooks.
 
 ## Datasets
@@ -18,7 +26,7 @@ Acknowledge GroupLens and TMDB when publishing results. GroupLens restricts comm
 2. In the **01** editor, use **Add Input → Datasets** to attach both sources before saving. The notebook introduction gives the interactive commands for the pinned versions. Enable Internet for source download fallbacks.
 3. Use **Save Version → Save & Run All** and wait for a complete `manifest.json` in the **Output** tab of each stage.
 4. In each downstream notebook, use **Add Input → Notebook Output** to attach the saved versions in the table. Enable Internet in **02** to download the pinned sentence encoder.
-5. Use the same `smoke` setting in every notebook. Keep dependency installation enabled unless the notebook environment already has the required packages.
+5. Use matching `smoke` settings in Notebooks 01–04. Notebook 05 can run a reduced experiment on either a complete full-mode set or a complete smoke-mode set. Keep dependency installation enabled unless the notebook environment already has the required packages.
 
 | Notebook | Attach | Accelerator | Output folder under `/kaggle/working` |
 | --- | --- | --- | --- |
@@ -26,6 +34,10 @@ Acknowledge GroupLens and TMDB when publishing results. GroupLens restricts comm
 | [02 Sentence-BERT](notebooks/02_sentence_bert.ipynb) | 01 output | GPU | `02_content/` |
 | [03 Matrix factorization](notebooks/03_matrix_factorization.ipynb) | 01 output | GPU | `03_mf/` |
 | [04 Hybrid LambdaRank](notebooks/04_hybrid_lightgbm_ranker.ipynb) | 01, 02, and 03 outputs from the same run | CPU | `04_hybrid/` |
+| [05 Recommendation optimization](notebooks/05_recommendation_optimization.ipynb) | 01, 02, 03, and 04 outputs from the same run | CPU, optional GPU for MF retrieval | `05_optimization/` |
+| [06 Retrieval and ranking optimization](notebooks/06_retrieval_ranking_optimization.ipynb) | 01–05 outputs with the same preprocessing fingerprint and upstream manifests | CPU, optional installed FAISS CUDA | `06_optimization/` |
+| [07 Advanced ranking optimization](notebooks/07_ranking_optimization.ipynb) | 01–06, using the exact saved versions referenced by 06 | CPU | `07_ranking_optimization/` |
+| [08 Final validation](notebooks/08_final_model_validation.ipynb) | 01–07, exact outputs used by 07 | CPU | `08_final_models.zip` |
 
 See the [Kaggle execution guide](docs/kaggle_execution_guide.md) for exact artifact names, storage and runtime estimates, resume instructions, and output-handle fallbacks.
 
@@ -42,4 +54,4 @@ Read the [architecture](docs/architecture.md) and [evaluation protocol](docs/eva
 
 ## Local verification
 
-Install the dependencies with `python -m pip install -r requirements.txt`, regenerate with `python tools/build_notebooks.py`, and run `python -m pytest -q`. The tests validate notebook JSON and every Python cell, and execute all four workflows on a synthetic multilingual fixture with CPU FAISS, PyTorch, and LightGBM. Set `CINEMATCH_TEST_ENCODER` to the path of a downloaded MiniLM snapshot to run the fixture with the real encoder. The default fixture encoder is deterministic and requires no model download.
+Install the dependencies with `python -m pip install -r requirements.txt`, regenerate with `python tools/build_notebooks.py`, and run `python -m pytest -q`. The tests validate notebook JSON and every Python cell, and execute all eight workflows on a synthetic multilingual fixture with CPU FAISS, PyTorch, and LightGBM. Set `CINEMATCH_TEST_ENCODER` to the path of a downloaded MiniLM snapshot to run the fixture with the real encoder. The default fixture encoder is deterministic and requires no model download.

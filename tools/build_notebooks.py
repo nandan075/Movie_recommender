@@ -1,4 +1,6 @@
 """Regenerate self-contained notebooks from their importable Python sources."""
+import argparse
+import hashlib
 import json
 from pathlib import Path
 from pprint import pformat
@@ -17,6 +19,26 @@ SPECS = dict(zip(
 MODULES = ["src.artifacts", "src.data.sources", "src.data.preprocess"]
 EVAL = ["src.evaluation.protocol", "src.evaluation.plots", "src.models.content"]
 INTRO = {
+    "08_final_models": """# 08 · Final model validation and assembly
+
+Attach the exact seven saved Notebook Outputs used for the verified 07 run. Select CPU and leave `smoke=False` for full validation. ZIP-only inputs need temporary extraction space. Use a fresh workspace when changing versions or modes.
+
+## What gets evaluated
+
+Preserve Notebook 07's linear shortlist and LambdaRank movie weights. Compare unmodified retrieval, content fallback for anchors without factors, and 5%, 10% and 20% semantic reserves. Filter the existing FAISS results by base-training counts. Cold items compete normally for the shortlist. Compare Notebook 04 personalized inference with popularity routing and semantic defaults for histories up to one or two interactions.
+
+## Reading the results
+
+Freeze both choices on validation before loading held-out queries. Separate cold-target retrieval, shortlist and top-ten hits from coverage and functional examples. Compare controls against Notebook 07's raw records. Timings exclude model initialization, database and network access. No training or deployment occurs here.
+
+Download `/kaggle/working/08_final_models.zip` and keep the original input versions for local assembly. The ZIP contains the verified assembly plan and results. Large input files remain in the original outputs.""",
+    "07_ranking_optimization": """# 07 · Advanced ranking optimization
+
+Attach all six completed Notebook Outputs, using the exact versions that generated 06.
+Each input needs its stage folder and manifest. Choose CPU and run the cells in order.
+The default full experiment targets 30–90 minutes. Large legacy replays can take longer.
+For a wiring check set `smoke=True`. Use a fresh working directory when switching modes.
+The downloadable result is `/kaggle/working/07_ranking_optimization.zip`.""",
     "01_preprocessing": """# 01 · Unified catalogue and interaction windows
 In the Kaggle editor, use **Add Input → Datasets** to attach
 `alanvourch/tmdb-movies-daily-updates` and `liuweiq/movielens-32m-2023-10`.
@@ -71,8 +93,59 @@ unlabeled negatives. Base predictions and popularity are frozen from earlier
 timestamps. Missing scores are NaN with availability features. The evaluation
 reports candidate recall, shared-pool metrics, cold-start slices, and ablations.
 Validation selects the approach per mode. Cross-source examples are qualitative.""",
+    "05_optimization": """# 05 · Recommendation optimization
+
+Attach the completed **Notebook Outputs** of 01 Preprocessing, 02 Content, 03 Matrix Factorization,
+and 04 Hybrid Ranker from the same preprocessing run. Mount the stage directories with their
+manifests. Notebook 05 uses the mounted artifacts and needs no raw dataset or encoder download.
+
+Use CPU by default. Set `use_gpu=True` on a GPU session to accelerate dense MF retrieval.
+FAISS retrieval, sparse sources, and LightGBM run on CPU. For a quick integration run, set
+`smoke=True`. This can use either the matching full outputs or a matching set of smoke outputs.
+The full experiment sweeps budgets of 50, 100, 200, 500, and 1,000. Validation selects the
+configuration for each mode before any test labels are loaded.
+
+The results are written to `/kaggle/working/05_optimization/` and `/kaggle/working/05_optimization.zip`.""",
+    "06_optimization": """# 06 · Retrieval and ranking optimization
+
+Attach the saved outputs of **01 Preprocessing, 02 Content, 03 Matrix Factorization, 04 Hybrid and 05 Optimization**.
+Use the exact 01–04 versions recorded by 05. Each mounted output must expose its stage directory and manifest.
+The attached artifacts supply the datasets, embeddings and models used here.
+
+CPU is the recommended accelerator. NumPy, CPU FAISS and LightGBM handle the full workflow.
+When a compatible FAISS CUDA build is already available, the notebook can use it for collaborative flat indexes.
+`smoke=False` runs the full experiment. Use `smoke=True` for smaller integration cohorts.
+Successful runs write `/kaggle/working/06_optimization/` and `/kaggle/working/06_optimization.zip`.
+
+## Experiment order
+
+1. Verify input files and fingerprints. Create static candidate indexes and record cold initialization.
+2. Compare exact and approximate semantic search using validation queries and identical reference corpora.
+3. Screen retrieval budgets and fusion strategies. Shortlist configurations using measured latency and recall.
+4. Fit and compare rankers on frozen prior windows. Save validation selections before opening test labels.
+5. Evaluate paired and native pipelines, cold-start coverage, cache behavior and operational costs.
+6. Verify each output's size and SHA-256 in the archive before publishing the completion manifest.""",
 }
 FLOW = {
+    "08_final_models": """
+        from src.evaluation.final08 import run08
+
+        results = run08(WORK, CONFIG, MODULE_SOURCE)
+        display(pd.DataFrame({mode: dict(ndcg10=row["ndcg10"], candidate_recall=row["candidate_recall"],
+                cold_pairs=row["cold_retrieved"], cold_hits=row["cold_hits"], **row["latency"])
+                for mode, row in results.items()}).T)
+    """,
+    "07_ranking_optimization": """
+        from src.evaluation.run07 import run07
+
+        summary = run07(WORK, CONFIG, IMPLEMENTATION, AUDIT_TEXT)
+        display(pd.DataFrame({mode: {
+            "validation selection": result["selection"],
+            "held-out NDCG@10": result["heldout"]["ndcg10"],
+            "candidate recall": result["heldout"]["candidate_recall"],
+            "P95 ms": result["heldout"]["p95"]
+        } for mode, result in summary.items()}).T)
+    """,
     "01_preprocessing": """
         from src.data.preprocess import preprocess
 
@@ -128,6 +201,28 @@ FLOW = {
             display(pd.DataFrame({name: score["top_k"][str(CONFIG["selection_k"])]
                                   for name, score in result["test"]["approaches"].items()}).T)
         display(examples)
+    """,
+    "05_optimization": """
+        from src.evaluation.optimization_run import run_optimization
+
+        summary = run_optimization(WORK, CONFIG, AUDIT_TEXT)
+        display(pd.DataFrame({
+            mode: {"retrieval": result["selected"]["method"], "budget": result["selected"]["k"],
+                   "test_candidate_recall": result["candidate_recall"],
+                   "frozen_ndcg10": result["frozen"]["ndcg10"], "test_ndcg10": result["test"]["ndcg10"]}
+            for mode, result in summary.items()
+        }).T)
+    """,
+    "06_optimization": """
+        from src.evaluation.run06 import run06
+
+        summary = run06(WORK, CONFIG, NOTEBOOK_CODE_SHA256, AUDIT_TEXT)
+        display(pd.DataFrame({
+            mode: {"validation selection": result["selected"],
+                   "held-out NDCG@10": result["heldout"][result["selected"]]["ndcg10"],
+                   "held-out candidate recall": result["heldout"][result["selected"]]["candidate_recall"]}
+            for mode, result in summary.items()
+        }).T)
     """,
 }
 BOOTSTRAP = """
@@ -194,8 +289,8 @@ def module_cell(name):
     return code(f"install_module({name!r}, r'''\n{source.rstrip()}\n''')")
 
 
-def dependency_cell(specs):
-    return code(f"DEPENDENCIES = {specs!r}\n" + textwrap.dedent("""
+def dependency_cell(specs, allow_installed_faiss=False):
+    source = f"DEPENDENCIES = {specs!r}\n" + textwrap.dedent("""
         from importlib import metadata
         import subprocess
         import sys
@@ -219,10 +314,21 @@ def dependency_cell(specs):
             version = metadata.version("torch")
             if not Requirement("torch>=2.6,<3").specifier.contains(version, prereleases=True):
                 raise RuntimeError("Select a Kaggle image with PyTorch 2.6+ and its preconfigured CUDA build.")
-    """))
+    """)
+    if allow_installed_faiss:
+        check = "    if version is None or not requirement.specifier.contains(version, prereleases=True):"
+        source = source.replace(check, textwrap.indent(textwrap.dedent("""\
+            if requirement.name == "faiss-cpu":
+                try:
+                    import faiss
+                    version = faiss.__version__
+                except (ImportError, OSError):
+                    version = None
+            """), "    ") + check)
+    return code(source)
 
 
-def build():
+def build(only=None):
     entries = [
         ("01_preprocessing", "01_data_preprocessing", MODULES, (*BASE_DEPS, "kagglehub")),
         ("02_content", "02_sentence_bert", [*MODULES, *EVAL, "src.evaluation.content_run"],
@@ -232,23 +338,67 @@ def build():
         ("04_hybrid", "04_hybrid_lightgbm_ranker",
          [*MODULES, *EVAL, "src.models.factorization", "src.ranking.hybrid", "src.evaluation.hybrid_run"],
          (*BASE_DEPS, *RETRIEVAL_DEPS, "kagglehub", "lightgbm")),
+        ("05_optimization", "05_recommendation_optimization",
+         [*MODULES, *EVAL, "src.models.factorization", "src.ranking.hybrid",
+          "src.ranking.optimized_retrieval", "src.ranking.optimized_ranker",
+          "src.evaluation.optimization_metrics", "src.evaluation.optimization_run"],
+         (*BASE_DEPS, *RETRIEVAL_DEPS, "lightgbm")),
+        ("06_optimization", "06_retrieval_ranking_optimization",
+         [*MODULES, *EVAL, "src.models.factorization", "src.ranking.hybrid",
+          "src.ranking.optimized_retrieval", "src.ranking.optimized_ranker",
+          "src.evaluation.optimization_metrics", "src.evaluation.optimization_run",
+          "src.ranking.retrieval06", "src.ranking.ranker06", "src.evaluation.ann06",
+          "src.evaluation.benchmark06", "src.evaluation.visuals06", "src.evaluation.run06"],
+         (*BASE_DEPS, *RETRIEVAL_DEPS, "lightgbm")),
     ]
+    entries.append(("07_ranking_optimization", "07_ranking_optimization",
+                    [*entries[-1][2], "src.ranking.features07", "src.ranking.training07",
+                     "src.evaluation.benchmark07", "src.evaluation.report07", "src.evaluation.run07"],
+                    entries[-1][3]))
+    entries.append(("08_final_models", "08_final_model_validation",
+                    [*entries[-1][2], "src.inference.artifacts", "src.inference.schemas",
+                     "src.inference.engine", "src.inference.ingestion", "src.evaluation.final08"],
+                    entries[-1][3]))
     directory = ROOT / "notebooks"
     directory.mkdir(exist_ok=True)
     for stage, name, modules, dependencies in entries:
+        if only and stage != only:
+            continue
         defaults = dict(CONFIG["common"], **CONFIG[stage])
-        smoke = dict(CONFIG["smoke_overrides"]["common"], **CONFIG["smoke_overrides"].get(stage, {}))
+        smoke = (CONFIG["smoke_overrides"][stage] if stage in {"05_optimization", "06_optimization", "07_ranking_optimization", "08_final_models"} else
+                 dict(CONFIG["smoke_overrides"]["common"], **CONFIG["smoke_overrides"].get(stage, {})))
         cells = [
             nb.v4.new_markdown_cell(INTRO[stage]),
             code(f"STAGE = {stage!r}\n# Set smoke=True here for a limited integration run.\n"
                  f"CONFIG = {pformat(defaults, sort_dicts=False)}\n"
                  f"SMOKE_OVERRIDES = {pformat(smoke, sort_dicts=False)}"),
-            dependency_cell([SPECS[package] for package in dependencies]),
+            dependency_cell([SPECS[package] for package in dependencies], allow_installed_faiss=stage in {"06_optimization", "07_ranking_optimization", "08_final_models"}),
             nb.v4.new_markdown_cell("## Embedded implementation\nThese cells provide the pipeline source for a standalone Kaggle run."),
             code(BOOTSTRAP), *(module_cell(module) for module in modules), code(SETUP),
             nb.v4.new_markdown_cell("## Execute and inspect outputs"),
             code(FLOW[stage]),
         ]
+        if stage == "05_optimization":
+            audit = (ROOT / "docs/optimization_audit.md").read_text(encoding="utf-8")
+            cells[1:1] = [nb.v4.new_markdown_cell(audit), code(f"AUDIT_TEXT = {audit!r}")]
+        if stage == "06_optimization":
+            audit = (ROOT / "docs/retrieval_ranking_audit.md").read_text(encoding="utf-8")
+            digest = hashlib.sha256()
+            for module in modules:
+                digest.update(module_cell(module).source.encode("utf-8"))
+            digest.update(FLOW[stage].encode("utf-8"))
+            cells[1:1] = [nb.v4.new_markdown_cell(audit), code(
+                f"AUDIT_TEXT = {audit!r}\nNOTEBOOK_CODE_SHA256 = {digest.hexdigest()!r}")]
+        if stage == "08_final_models":
+            cells[4].source = "MODULE_SOURCE = {}\n" + cells[4].source + "\n    MODULE_SOURCE[name] = source"
+        if stage == "07_ranking_optimization":
+            audit = (ROOT / "docs/ranking_audit07.md").read_text(encoding="utf-8")
+            cells[3:3] = [nb.v4.new_markdown_cell(audit)]
+            bootstrap = next(cell for cell in cells if cell.source.startswith("import sys\nimport types"))
+            bootstrap.source = ("MODULE_SOURCE = {}\n" + bootstrap.source +
+                                "\n    MODULE_SOURCE[name] = source")
+            cells.insert(-1, code(f"AUDIT_TEXT = {audit!r}\n" +
+                "IMPLEMENTATION = '\\n'.join('# ' + name + '\\n' + source for name, source in MODULE_SOURCE.items())"))
         for index, cell in enumerate(cells):
             cell.id = f"{stage.replace('_', '-')}-{index:02d}"
         workbook = nb.v4.new_notebook(cells=cells, metadata={
@@ -260,4 +410,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--only", choices=INTRO, help="Build only this notebook stage.")
+    build(parser.parse_args().only)
