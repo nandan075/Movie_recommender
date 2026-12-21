@@ -20,3 +20,15 @@ venv/
 *.npz
 *.faiss
 *.safetensors
+
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.ruff_cache/
+*.log
+*.dump
+*.sql.gz
+/postgres-data/
+/reports/local/
+/ml-service/.venv/
