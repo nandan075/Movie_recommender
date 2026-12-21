@@ -1,0 +1,10 @@
+**
+!ml-service/
+!ml-service/app/
+!ml-service/app/*.py
+!ml-service/requirements.txt
+!src/
+!src/**/*.py
+!requirements.txt
+**/.env*
+**/__pycache__
