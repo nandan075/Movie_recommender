@@ -3,6 +3,7 @@
 !ml-service/app/
 !ml-service/app/*.py
 !ml-service/requirements.txt
+!ml-service/engine.txt
 !src/
 !src/**/*.py
 !requirements.txt

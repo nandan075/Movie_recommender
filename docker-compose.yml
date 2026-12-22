@@ -22,12 +22,16 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      ml:
+        condition: service_started
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-cinematch}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-cinematch}
       NODE_ENV: ${NODE_ENV:-development}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
       LOG_LEVEL: ${LOG_LEVEL:-log}
       ML_SERVICE_URL: http://ml:8000
+      ML_TIMEOUT_MS: ${ML_TIMEOUT_MS:-2500}
+      MAX_TOP_K: ${MAX_TOP_K:-50}
       PORT: 3000
     command: ["sh","-c","npm run migrate && exec node dist/main.js"]
     ports: ["127.0.0.1:${PORT:-3000}:3000"]
@@ -48,12 +52,18 @@ services:
       APP_ENV: ${APP_ENV:-development}
       ARTIFACT_DIR: /models
       LOAD_MODEL: ${LOAD_MODEL:-false}
+      MAX_TOP_K: ${MAX_TOP_K:-50}
+      OMP_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      ML_PROBE: ${LOAD_MODEL:-false}
       LOG_LEVEL: ${LOG_LEVEL:-log}
     volumes:
       - ${ARTIFACT_DIR:-./artifacts/final}:/models:ro
     ports: ["127.0.0.1:${ML_PORT:-8000}:8000"]
     healthcheck:
-      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/live')"]
+      test: ["CMD","python","-c","import os,urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/'+('ready' if os.environ['ML_PROBE'].lower()=='true' else 'live'),timeout=4)"]
+      start_period: 120s
       interval: 10s
       timeout: 5s
       retries: 15
