@@ -11,7 +11,7 @@ if (!(Test-Path .env)) {
   $password = [guid]::NewGuid().ToString("N")
   (Get-Content .env.example -Raw).Replace("change_this_local_password", $password) | Set-Content -Encoding ascii .env
 }
-if (!(Test-Path .venv)) { py -3.13 -m venv .venv }
+if (!(Test-Path .venv)) { python -m venv .venv }
 .\.venv\Scripts\python.exe -m pip install -r ml-service/requirements.txt
 ```
 
@@ -23,7 +23,8 @@ If your isolated environment was created with uv and has no pip, use `uv pip ins
 | DATABASE_URL | Host-side PostgreSQL URL for Prisma and the importer. Keep it consistent with the fields above. Compose injects an internal URL using db on port 5432. |
 | NODE_ENV, PORT, ALLOWED_ORIGINS | Backend environment, mapped port and comma-separated exact browser origins without trailing slashes. |
 | VITE_API_BASE_URL | Browser-visible NestJS URL including /api/v1. Vite reads the root .env. Never store secrets in VITE_ variables. |
-| ML_SERVICE_URL, ML_PORT | Local service URL and host port. Compose supplies http://ml:8000 internally. The backend does not call it yet. |
+| ML_SERVICE_URL, ML_PORT | Local service URL and host port. Compose supplies http://ml:8000 internally. The inference client sends read-only POST requests to this service. |
+| ML_TIMEOUT_MS, MAX_TOP_K | Per-attempt NestJS deadline (50 to 30000 ms, default 2500) and shared result cap (1 to 50, default 50). Keep the cap at least 10 for default requests and 6 for the preview. |
 | APP_ENV, LOG_LEVEL | FastAPI environment and shared logging level. Choose debug, log, warn or error. |
 | ARTIFACT_DIR, LOAD_MODEL | Read-only host mount and opt-in loading. Default false. For a reviewed release, point to the actual final folder and rebuild the optional ML image with LOAD_MODEL=true. |
 
@@ -49,7 +50,7 @@ The backend image already generates Prisma during build. Startup applies committ
 docker compose exec db psql -U cinematch -d cinematch
 ```
 
-In psql, run `SELECT count(*) FROM "Movie";` and `SELECT "canonicalId", title FROM "Movie" ORDER BY "canonicalId" LIMIT 6;`. Exit with `\q`. Adjust user and database if customized. Open [React](http://localhost:5173), [NestJS Swagger](http://localhost:3000/docs), [movie inspection](http://localhost:3000/api/v1/movies?limit=6), [FastAPI](http://localhost:8000/docs) and [model info](http://localhost:8000/model/info). Model readiness returns 503 until a real model is loaded. Docker checks ML liveness.
+In psql, run `SELECT count(*) FROM "Movie";` and `SELECT "canonicalId", title FROM "Movie" ORDER BY "canonicalId" LIMIT 6;`. Exit with `\q`. Adjust user and database if customized. Open [React](http://localhost:5173), [NestJS Swagger](http://localhost:3000/docs), [movie inspection](http://localhost:3000/api/v1/movies?limit=6), [FastAPI](http://localhost:8000/docs) and [model info](http://localhost:8000/model/info). Model readiness returns 503 until a real model is loaded. Docker checks ML liveness when disabled and readiness when enabled. A healthy disabled container has no model.
 
 Verify persistence by running `docker compose restart db`, waiting for health and checking the same row count again. Run `docker compose down` to stop without removing the database volume. Avoid volume deletion and database resets. The separate test service uses temporary storage.
 
@@ -93,7 +94,7 @@ Stop native processes with Ctrl+C. Prisma Studio is available via `npx.cmd prism
 Install the two npm projects above. Build the synthetic inputs with the original ML environment, or use an existing verified fixture. Never pass an existing directory as pytest's basetemp. This example allocates a unique path. The ML install can be large. The tests use a fixture encoder without downloading a model.
 
 ```powershell
-if (!(Test-Path artifacts/ml-tests)) { py -3.13 -m venv artifacts/ml-tests }
+if (!(Test-Path artifacts/ml-tests)) { python -m venv artifacts/ml-tests }
 .\artifacts\ml-tests\Scripts\python.exe -m pip install -r requirements.txt
 $base = "artifacts/check-$([guid]::NewGuid().ToString('N'))"
 .\artifacts\ml-tests\Scripts\python.exe -m pytest tests -q --basetemp $base
@@ -112,3 +113,9 @@ docker compose -f infrastructure/compose.test.yml down
 ```
 
 The runner generates Prisma, deploys the schema, tests the fixture import, and runs ESLint, TypeScript checking, builds, Jest, Vitest, Ruff and FastAPI Pytest. Use `npm.cmd run format` in each Node project and `.venv\Scripts\ruff.exe format scripts ml-service` for Python. Run the existing ML tests separately as above. The temporary database is discarded on shutdown.
+
+## Full release checks
+
+Follow [the pinned CPU workflow](deployment_preparation.md#local-cpu-release) with original exports. The [current report](phase1_completion_report.md#j-final-verdict-and-independent-verification) gives the exact startup and verification commands. Stop duplicate app processes before changing modes. Only the database needs to stay up during import. Changes to LOAD_MODEL require rebuilding the ML image. Keep host CLI paths and the Compose bind mount aligned.
+
+With a running development stack and a dedicated 36-row test database, use `python scripts/benchmark.py --fixture --report reports/local/fixture.json` in the service environment and `node scripts/browser-smoke.mjs --pending` to check degraded behaviour. Set DATABASE_URL and the host URLs to that test stack. Use a separate Compose project and ports if the development database is running. The default checks omit both flags and require live predictions. Set CHROME_PATH if Chrome is outside the default Windows installation, and UI_URL if Vite is outside localhost port 5173.

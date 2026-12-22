@@ -52,7 +52,7 @@ erDiagram
 
 Recommendations log delivered items without private input histories. Views, impressions, clicks, watched events, likes and dislikes have different meanings. No automatic positive labels are generated. The request link is optional and does not enforce that an event movie was returned. A future writer must check attribution. Events are append-oriented by convention.
 
-The title/year B-tree supports equality and ordered lookups. Year alone, language/year and popularity descending with canonical tie-breaking have separate indexes. Unique constraints already index canonical IDs, source keys, emails and external pairs. Search-specific trigram or full-text indexes await Phase 3 query measurements. See [recorded plans](query_plans.md). The fixture scans do not prove a production speedup.
+The title/year B-tree supports equality and ordered lookups. Year alone, language/year and popularity descending with canonical tie-breaking have separate indexes. Unique constraints already index canonical IDs, source keys, emails and external pairs. The second migration enables pg_trgm and adds partial indexes over available rows, a GIN trigram index for title substrings and a canonical ID B-tree for cursor scans. The migration role needs extension privileges. CatalogSnapshot.verifiedRows stays zero until the importer validates full coverage. Rerun the import after upgrading an older database. See [recorded plans](query_plans.md). The fixture scans do not prove a production speedup.
 
 ## Changes
 

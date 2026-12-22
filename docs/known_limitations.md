@@ -1,6 +1,6 @@
 # Known limitations
 
-- No full Notebook 08 run or real release assembly has been completed here. Do not infer production accuracy or capacity from synthetic tests.
+- The reviewed Notebook 08 results are available. Local assembly, real-data integration and capacity testing still require the full 01-03 exports. See [Phase 1 verification](phase1_completion_report.md). Notebook 09 improved cold-item retention in experimental shortlists. No challenger improved final ranking enough for promotion. The selected routes scored zero relevant cold hits at ten on both held-out cohorts.
 - The frozen ranker learned a different candidate distribution. A cold candidate can still disappear at either stage. Semantic eligibility does not establish relevance. Unobserved items are unlabeled, and TMDB-only movies generally lack MovieLens labels.
 - The exact cold-only comparison uses at most five queries. The existing IVF search is approximate. A full separate cold index has no measured latency advantage yet. A low fill rate can also reflect too few eligible movies.
 - A release-date cutoff uses the historical preprocessing conventions. Missing dates can pass it. Historical interaction splits do not turn the metadata snapshot into a historical catalogue.

@@ -1,6 +1,28 @@
 # Deployment preparation
 
-## Run validation on Kaggle
+## Local CPU release
+
+The reviewed export is already available. Keep the Kaggle steps below for provenance. Use the exact original exports in one directory. The [completion report](phase1_completion_report.md#c-model-verification) lists required payloads, versions and unresolved checks. Extract 01 for import. Preserve manifest bytes. A stage folder takes precedence over its ZIP. Avoid duplicate nested folders.
+
+From PowerShell in the repository root with Python 3.13 and the service environment from [setup](development_setup.md), run each step only after its predecessor succeeds.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.release08 reference
+.\.venv\Scripts\python.exe -m scripts.release08 check
+python -m venv artifacts\cpu-env
+.\artifacts\cpu-env\Scripts\python.exe -m pip install -r ml-service\requirements.txt -r ml-service\engine.txt
+$env:KAGGLE_INPUT_DIR = "$HOME\Downloads"
+$env:ARTIFACT_DIR = "$PWD\artifacts\release-08"
+$env:OMP_NUM_THREADS = "4"
+$env:OPENBLAS_NUM_THREADS = "1"
+$env:MKL_NUM_THREADS = "1"
+.\artifacts\cpu-env\Scripts\python.exe -m scripts.release08 assemble
+.\artifacts\cpu-env\Scripts\python.exe -m scripts.release08 replay
+```
+
+The first command audits the saved 08 rankings without an engine. The second checks upstream manifest hashes and runtime payloads. Set KAGGLE_INPUT_DIR before both commands if the inputs are elsewhere. The release CLI also accepts `--inputs` and `--dest` and reads process variables directly. Assembly requires a fresh directory, separate from any empty Docker bind mount. The reference and replay actions are read-only with respect to the release. Skip assembly if verifying an existing release. The replay checks exact IDs and order, numeric tolerances and fingerprints, and requires the historical Notebook 01 splits. Keep the engine stopped during replay on a 16 GB laptop. Avoid simultaneous heavy workloads and monitor free memory. See [startup and HTTP checks](phase1_completion_report.md#j-final-verdict-and-independent-verification).
+
+## Historical validation on Kaggle
 
 1. Import [08_final_model_validation.ipynb](../notebooks/08_final_model_validation.ipynb) into a private Kaggle notebook. Choose CPU.
 2. Under **Add Input → Notebook Output**, attach `01_preprocessing`, `02_content`, `03_mf`, `04_hybrid`, `05_optimization`, `06_optimization` and `07_ranking_optimization`. Use the exact saved versions referenced by 07. Include complete output folders with each manifest. A single flat stage ZIP named after the stage also works. Prefer mounted folders for large inputs.
@@ -10,7 +32,7 @@
 
 Allow roughly 10–30 minutes on four CPU threads, 14–24 GiB of RAM and 1–2 GiB of working space with mounted inputs. These are estimates. ZIP-only inputs require extra disk for their entire uncompressed contents. Loading the 1.54-million-row catalogue, hashing inputs and replaying requests are the main costs. Final local storage is specified by `assembly.json` and requires several GiB beyond the retained input files.
 
-## After the full run has been reviewed
+## Underlying assembly utility
 
 Use a matching Python 3.13 environment in the repository root. Keep a separate input directory containing the named source folders or ZIPs in the [manifest guide](artifact_manifest.md). A folder and its ZIP may coexist. The folder takes precedence.
 
@@ -24,7 +46,7 @@ The destination must be new. Preserve previous versions for rollback. Verify the
 
 ## Service boundary
 
-Initialize one engine at process startup. Size workers for memory and configure CPU thread limits before starting the process. The engine serializes public ranking calls to protect the shared FAISS search settings. Benchmark concurrent throughput before sizing replicas. A future FastAPI adapter should validate typed inputs, resolve external IDs, map errors, enforce authorization and return readiness only after initialization. NestJS can supply authorized histories and React can render hydrated movie data. Avoid sending original rating records or trained user identifiers to clients. No HTTP, database, backend or UI implementation is included.
+The [FastAPI adapter](../ml-service/app/main.py) initializes one engine during lifespan startup. The deployment pin checks the assembled manifest before the engine validates every payload, feature schema, runtime source and mapping. Read-only mapped embeddings and a single worker limit duplication. Public ranking calls serialize access to the shared FAISS settings. NestJS verifies catalogue fingerprints, enriches results in one batched lookup and returns ordered movie views. The browser submits an ephemeral preview history. Keep inference internal and avoid logging histories or exposing training user identifiers.
 
 ## Use and distribution
 
