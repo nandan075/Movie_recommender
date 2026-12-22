@@ -2,9 +2,9 @@
 import argparse
 import hashlib
 import json
+import textwrap
 from pathlib import Path
 from pprint import pformat
-import textwrap
 
 import nbformat as nb
 
@@ -15,10 +15,31 @@ RETRIEVAL_DEPS = ("scipy", "scikit-learn", "faiss-cpu", "matplotlib", "threadpoo
 SPECS = dict(zip(
     (line.split(">=")[0].split("==")[0] for line in (ROOT / "requirements.txt").read_text().splitlines()),
     (ROOT / "requirements.txt").read_text().splitlines(),
+    strict=True,
 ))
 MODULES = ["src.artifacts", "src.data.sources", "src.data.preprocess"]
 EVAL = ["src.evaluation.protocol", "src.evaluation.plots", "src.models.content"]
 INTRO = {
+    "09_cold_start_optimization": """# 09 · Cold-start ranking and shortlisting
+Attach the eight matching private Kaggle notebook outputs. Use CPU. Each must contain a named stage folder with
+`manifest.json` and all original artifacts, or its matching ZIP. No raw inputs or repository checkout are needed.
+
+1. `01_preprocessing`, `02_content`, `03_mf`, `04_hybrid`
+2. `05_optimization`, `06_optimization`, `07_ranking_optimization`, `08_final_models`
+
+Discovery starts at `/kaggle/input`. To resolve duplicates set e.g.
+`CONFIG["input_overrides"]["08_final_models"] = "/kaggle/input/my-run/08_final_models.zip"` in the configuration cell.
+For a short wiring check set `smoke=True` in the dictionary and use a separate working directory.
+
+## Experimental design
+Reproduce the frozen 08 validation rankings before fitting. Measure retrieval, shortlist and top-ten losses separately.
+Compare protected quotas, normalized and rank fusion, evidence-aware scoring, selective blending and a small
+LightGBM challenger fitted on rank_train alone. Missing collaborative scores stay missing. User history and
+item interaction support are separate. All no-history requests keep the 08 popularity shortcut.
+
+Validation uses the original 420 queries per mode. Selection requires paired evidence of gains in both cold
+shortlist and top-ten recall with quality and latency safeguards. Freeze decisions before the historical test.
+The test is reused, so independent confirmation remains open. No policy is deployed here.""",
     "08_final_models": """# 08 · Final model validation and assembly
 
 Attach the exact seven saved Notebook Outputs used for the verified 07 run. Select CPU and leave `smoke=False` for full validation. ZIP-only inputs need temporary extraction space. Use a fresh workspace when changing versions or modes.
@@ -127,6 +148,16 @@ Successful runs write `/kaggle/working/06_optimization/` and `/kaggle/working/06
 6. Verify each output's size and SHA-256 in the archive before publishing the completion manifest.""",
 }
 FLOW = {
+    "09_cold_start_optimization": """
+        from src.evaluation.run09 import run09
+        from src.artifacts import read_json
+        state = run09(WORK, CONFIG, MODULE_SOURCE)
+        output = WORK / STAGE
+        print("Smoke run" if state["smoke"] else "Full run", state["elapsed_seconds"], "seconds")
+        display(pd.DataFrame(state["selection"]).T)
+        display(pd.DataFrame(read_json(output / "data_audit.json")["prior_routes"]))
+        display(pd.DataFrame(read_json(output / "baseline_metrics.json")["replay"]["test"]).T)
+    """,
     "08_final_models": """
         from src.evaluation.final08 import run08
 
@@ -359,20 +390,24 @@ def build(only=None):
                     [*entries[-1][2], "src.inference.artifacts", "src.inference.schemas",
                      "src.inference.engine", "src.inference.ingestion", "src.evaluation.final08"],
                     entries[-1][3]))
+    entries.append(("09_cold_start_optimization", "09_cold_start_optimization",
+                    [*entries[-1][2], "src.inference.cold09", "src.evaluation.metrics09",
+                     "src.evaluation.audit09", "src.evaluation.report09", "src.evaluation.run09"],
+                    entries[-1][3]))
     directory = ROOT / "notebooks"
     directory.mkdir(exist_ok=True)
     for stage, name, modules, dependencies in entries:
         if only and stage != only:
             continue
         defaults = dict(CONFIG["common"], **CONFIG[stage])
-        smoke = (CONFIG["smoke_overrides"][stage] if stage in {"05_optimization", "06_optimization", "07_ranking_optimization", "08_final_models"} else
+        smoke = (CONFIG["smoke_overrides"][stage] if stage in {"05_optimization", "06_optimization", "07_ranking_optimization", "08_final_models", "09_cold_start_optimization"} else
                  dict(CONFIG["smoke_overrides"]["common"], **CONFIG["smoke_overrides"].get(stage, {})))
         cells = [
             nb.v4.new_markdown_cell(INTRO[stage]),
             code(f"STAGE = {stage!r}\n# Set smoke=True here for a limited integration run.\n"
                  f"CONFIG = {pformat(defaults, sort_dicts=False)}\n"
                  f"SMOKE_OVERRIDES = {pformat(smoke, sort_dicts=False)}"),
-            dependency_cell([SPECS[package] for package in dependencies], allow_installed_faiss=stage in {"06_optimization", "07_ranking_optimization", "08_final_models"}),
+            dependency_cell([SPECS[package] for package in dependencies], allow_installed_faiss=stage in {"06_optimization", "07_ranking_optimization", "08_final_models", "09_cold_start_optimization"}),
             nb.v4.new_markdown_cell("## Embedded implementation\nThese cells provide the pipeline source for a standalone Kaggle run."),
             code(BOOTSTRAP), *(module_cell(module) for module in modules), code(SETUP),
             nb.v4.new_markdown_cell("## Execute and inspect outputs"),
@@ -389,7 +424,28 @@ def build(only=None):
             digest.update(FLOW[stage].encode("utf-8"))
             cells[1:1] = [nb.v4.new_markdown_cell(audit), code(
                 f"AUDIT_TEXT = {audit!r}\nNOTEBOOK_CODE_SHA256 = {digest.hexdigest()!r}")]
-        if stage == "08_final_models":
+        if stage == "09_cold_start_optimization":
+            cells.extend([
+                nb.v4.new_markdown_cell("## Validation ablations and trade-offs\nCold recall uses relevant item pairs. A blank rate means the denominator is zero."),
+                code("""
+                    from IPython.display import Image
+                    comparisons = pd.read_csv(output / "ablation_results.csv")
+                    for mode, rows in comparisons.groupby("mode"):
+                        display(rows.round(6))
+                        display(Image(filename=str(output / f"{mode}_validation.png")))
+                """),
+                nb.v4.new_markdown_cell("## Frozen test, subgroups and examples\nNo test-driven switching. An empty subgroup has no historical relevance estimate. Functional probes are separate."),
+                code("""
+                    print((output / "final_summary.md").read_text(encoding="utf8"))
+                    for mode, result in read_json(output / "heldout_evaluation.json").items():
+                        chosen = result["metrics"][result["frozen"]]
+                        display(pd.DataFrame(chosen["paired"]).T)
+                        display(pd.DataFrame(chosen["groups"]).T.reindex(columns=["queries","ndcg10","candidate_recall","cold_top10_recall","diversity"]))
+                    examples = pd.read_parquet(output / "examples.parquet")
+                    display(examples[examples.split == "test"])
+                    print("Download", WORK / state["archive"])
+                """)])
+        if stage in {"08_final_models", "09_cold_start_optimization"}:
             cells[4].source = "MODULE_SOURCE = {}\n" + cells[4].source + "\n    MODULE_SOURCE[name] = source"
         if stage == "07_ranking_optimization":
             audit = (ROOT / "docs/ranking_audit07.md").read_text(encoding="utf-8")
