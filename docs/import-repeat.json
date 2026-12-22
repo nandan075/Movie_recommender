@@ -1,0 +1,36 @@
+{
+  "identity": {
+    "catalogue": "3c23237ea3305a692fc2b6a57150a0f6b99fc9ef8146627cc1544ac3101b38a2",
+    "preprocessing": "3bf2a648dc5d56fd91f522756bf80dd518ce5765da9bea679c527ee28de813f4",
+    "smoke": true
+  },
+  "source": 36,
+  "inserted": 0,
+  "updated": 0,
+  "unchanged": 36,
+  "duplicates": 0,
+  "rejected": [],
+  "missing": {
+    "original": 11,
+    "overview": 12,
+    "released": 11,
+    "language": 11
+  },
+  "movies": 36,
+  "languages": 25,
+  "indian": 21,
+  "without_cf": 8,
+  "canonical_matches": 36,
+  "tmdb_only": 6,
+  "external_ids": {
+    "IMDB": 25,
+    "MOVIELENS": 30,
+    "TMDB": 25
+  },
+  "genres": 36,
+  "genre_links": 36,
+  "valid": 36,
+  "missing_canonical": [],
+  "seconds": 0.114,
+  "complete": true
+}
