@@ -1,0 +1,294 @@
+import {
+  BadGatewayException,
+  BadRequestException,
+  Body,
+  Controller,
+  GatewayTimeoutException,
+  HttpCode,
+  Injectable,
+  Logger,
+  Module,
+  NotFoundException,
+  Post,
+  Res,
+  ServiceUnavailableException,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import {
+  ApiOkResponse,
+  ApiProperty,
+  ApiPropertyOptional,
+} from "@nestjs/swagger";
+import { Type } from "class-transformer";
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsInt,
+  IsNumber,
+  Max,
+  Min,
+  IsIn,
+  ValidateNested,
+} from "class-validator";
+import type { Response } from "express";
+import { z } from "zod";
+import { Errors } from "../common/http";
+import { Database, DatabaseModule } from "../database/database.module";
+import { MovieView, select } from "../movies/movies.module";
+
+class Limit {
+  @ApiPropertyOptional({ default: 10, minimum: 1, maximum: 50 })
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit = 10;
+}
+class Similar extends Limit {
+  @ApiProperty() @IsInt() @Min(0) @Max(2147483647) canonicalId!: number;
+}
+class Rating {
+  @ApiProperty() @IsInt() @Min(0) @Max(2147483647) canonicalId!: number;
+  @ApiProperty()
+  @IsNumber()
+  @IsIn([0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5])
+  @Min(0.5)
+  @Max(5)
+  rating!: number;
+  @ApiProperty({ description: "Unix timestamp in seconds" })
+  @IsInt()
+  @Min(0)
+  timestamp!: number;
+}
+class Personal extends Limit {
+  @ApiProperty({ type: [Rating] })
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => Rating)
+  history!: Rating[];
+}
+class Hit extends MovieView {
+  @ApiProperty() rank!: number;
+  @ApiProperty() score!: number;
+  @ApiProperty() strategy!: string;
+}
+class Results {
+  @ApiProperty({ type: [Hit] }) items!: Hit[];
+  @ApiProperty() version!: string;
+}
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const ranked = z.strictObject({
+  version: z.string().min(1),
+  catalogue_sha256: digest,
+  preprocessing_sha256: digest,
+  items: z
+    .array(
+      z.strictObject({
+        movie_id: z.number().int().nonnegative().max(2147483647),
+        rank: z.number().int().positive(),
+        score: z.number().finite(),
+        strategy: z.string().min(1),
+        model_version: z.string(),
+      }),
+    )
+    .max(50),
+});
+type Mode = "personal" | "similar";
+
+@Injectable()
+export class InferenceClient {
+  constructor(private readonly env: ConfigService) {}
+  async predict(mode: Mode, payload: object, requestId: string) {
+    const endpoint = new URL(
+      "/recommendations/" + mode,
+      this.env.getOrThrow<string>("ML_SERVICE_URL"),
+    );
+    const timeout = this.env.getOrThrow<number>("ML_TIMEOUT_MS");
+    // Both operations are read-only. Never duplicate an expensive timed-out prediction.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const started = performance.now();
+      const signal = AbortSignal.timeout(timeout);
+      let status = 0;
+      try {
+        const r = await fetch(endpoint, {
+          method: "POST",
+          redirect: "error",
+          signal,
+          headers: {
+            "Content-Type": "application/json",
+            "X-Request-ID": requestId,
+          },
+          body: JSON.stringify(payload),
+        });
+        status = r.status;
+        if (!r.ok) {
+          await r.body?.cancel();
+          if (attempt === 1 && [502, 504].includes(status)) continue;
+          if (status === 404) throw new NotFoundException("Unknown movie");
+          if (status === 422)
+            throw new BadRequestException("Invalid recommendation request");
+          if (status === 503)
+            throw new ServiceUnavailableException(
+              "Recommendations unavailable",
+            );
+          throw new BadGatewayException();
+        }
+        const raw = await r.text();
+        status = 502;
+        const data = ranked.parse(JSON.parse(raw));
+        const elapsed = performance.now() - started;
+        status = 200;
+        const timing = r.headers
+          .get("server-timing")
+          ?.match(/^inference;dur=(\d+(?:\.\d+)?)$/);
+        return { data, elapsed, inference: timing?.[1] };
+      } catch (err) {
+        if (signal.aborted) {
+          status = 504;
+          throw new GatewayTimeoutException();
+        }
+        if (!status) {
+          if (attempt === 1) continue;
+          throw new ServiceUnavailableException("Recommendations unavailable");
+        }
+        if (
+          err instanceof SyntaxError ||
+          err instanceof z.ZodError ||
+          err instanceof TypeError
+        )
+          throw new BadGatewayException();
+        throw err;
+      } finally {
+        Logger.log(
+          {
+            requestId,
+            mode,
+            attempt,
+            status,
+            durationMs: performance.now() - started,
+          },
+          "Inference",
+        );
+      }
+    }
+    throw new ServiceUnavailableException();
+  }
+}
+
+@Injectable()
+export class Recommendations {
+  constructor(
+    private readonly db: Database,
+    private readonly client: InferenceClient,
+    private readonly env: ConfigService,
+  ) {}
+  async run(input: Similar | Personal, res: Response): Promise<Results> {
+    const personal = "history" in input;
+    if (
+      input.limit > this.env.getOrThrow<number>("MAX_TOP_K") ||
+      (personal &&
+        input.history.some(
+          (x) =>
+            Array.isArray(x) || x.timestamp > Math.floor(Date.now() / 1000),
+        ))
+    )
+      throw new BadRequestException("Invalid limit or timestamp");
+    const ids = [
+      ...new Set(
+        personal
+          ? input.history.map((x) => x.canonicalId)
+          : [input.canonicalId],
+      ),
+    ];
+    const snapshot = await this.db.catalogSnapshot.findUnique({
+      where: { id: 1 },
+    });
+    if (!snapshot?.verifiedRows)
+      throw new ServiceUnavailableException("Catalogue import pending");
+    if (
+      ids.length &&
+      (await this.db.movie.count({
+        where: { canonicalId: { in: ids }, available: true },
+      })) !== ids.length
+    )
+      throw new NotFoundException("Movie unavailable");
+    const payload = personal
+      ? {
+          limit: input.limit,
+          history: input.history.map((x) => ({
+            movie_id: x.canonicalId,
+            rating: x.rating,
+            timestamp: x.timestamp,
+          })),
+        }
+      : { limit: input.limit, movie_id: input.canonicalId };
+    const { data, elapsed, inference } = await this.client.predict(
+      personal ? "personal" : "similar",
+      payload,
+      String(res.getHeader("x-request-id")),
+    );
+    if (
+      snapshot.catalogueSha256 !== data.catalogue_sha256 ||
+      snapshot.preprocessingSha256 !== data.preprocessing_sha256
+    )
+      throw new ServiceUnavailableException("Catalogue and model mismatch");
+    const wanted = data.items.map((x) => x.movie_id);
+    if (
+      wanted.length > input.limit ||
+      new Set(wanted).size !== wanted.length ||
+      data.items.some(
+        (x, i) =>
+          x.rank !== i + 1 ||
+          x.model_version !== data.version ||
+          x.movie_id >= snapshot.verifiedRows ||
+          ids.includes(x.movie_id),
+      )
+    )
+      throw new BadGatewayException();
+    const start = performance.now();
+    const movies = wanted.length
+      ? await this.db.movie.findMany({
+          where: { canonicalId: { in: wanted }, available: true },
+          select,
+        })
+      : [];
+    const byId = new Map(movies.map((x) => [x.canonicalId, x]));
+    res.setHeader(
+      "Server-Timing",
+      [
+        "ml;dur=" + elapsed.toFixed(3),
+        "enrich;dur=" + (performance.now() - start).toFixed(3),
+        ...(inference ? ["inference;dur=" + inference] : []),
+      ].join(", "),
+    );
+    const items = data.items.flatMap(({ movie_id, rank, score, strategy }) => {
+      const movie = byId.get(movie_id);
+      return movie ? [{ ...movie, rank, score, strategy }] : [];
+    });
+    return { items, version: data.version };
+  }
+}
+@Controller("recommendations")
+class RecommendationController {
+  constructor(private readonly recommendations: Recommendations) {}
+  @Post("similar")
+  @HttpCode(200)
+  @ApiOkResponse({ type: Results })
+  @Errors(400, 404, 502, 503, 504)
+  similar(@Body() input: Similar, @Res({ passthrough: true }) res: Response) {
+    return this.recommendations.run(input, res);
+  }
+  @Post("personal")
+  @HttpCode(200)
+  @ApiOkResponse({ type: Results })
+  @Errors(400, 404, 502, 503, 504)
+  personal(@Body() input: Personal, @Res({ passthrough: true }) res: Response) {
+    return this.recommendations.run(input, res);
+  }
+}
+@Module({
+  imports: [DatabaseModule],
+  controllers: [RecommendationController],
+  providers: [Recommendations, InferenceClient],
+})
+export class RecommendationsModule {}
