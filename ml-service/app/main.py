@@ -2,13 +2,14 @@ import json
 import logging
 import re
 from contextlib import asynccontextmanager
-from typing import Literal
+from time import perf_counter, time
+from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.exceptions import HTTPException
 
 from .config import Settings
@@ -23,6 +24,60 @@ class ModelInfo(BaseModel):
     status: Literal["ready", "pending", "missing", "error"]
     ready: bool
     version: str | None = None
+    movies: int | None = None
+    catalogue_sha256: str | None = None
+    preprocessing_sha256: str | None = None
+    policies: dict[str, str] | None = None
+    load_ms: float | None = None
+    max_top_k: int | None = None
+    startup_ms: float | None = None
+    rss_mib: float | None = None
+    peak_mib: float | None = None
+
+
+MovieId = Annotated[int, Field(ge=0, le=2147483647)]
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
+
+
+class Similar(Contract):
+    movie_id: MovieId
+    limit: int = Field(10, ge=1, le=50)
+
+
+class Interaction(Contract):
+    movie_id: MovieId
+    rating: float = Field(ge=0.5, le=5, multiple_of=0.5)
+    timestamp: int = Field(ge=0)
+
+    @field_validator("timestamp")
+    @classmethod
+    def not_future(cls, value):
+        if value > int(time()):
+            raise ValueError("Future interaction")
+        return value
+
+
+class Personal(Contract):
+    history: list[Interaction] = Field(max_length=500)
+    limit: int = Field(10, ge=1, le=50)
+
+
+class Recommendation(Contract):
+    movie_id: MovieId
+    rank: int = Field(ge=1, le=50)
+    score: float
+    strategy: str = Field(min_length=1)
+    model_version: str
+
+
+class Ranked(Contract):
+    items: list[Recommendation]
+    catalogue_sha256: str
+    preprocessing_sha256: str
+    version: str
 
 
 class Failure(BaseModel):
@@ -44,16 +99,35 @@ def create_app(settings: Settings | None = None):
         app.state.engine = None
         status = "pending"
         version = None
+        details = {}
         if cfg.load_model:
             if not (cfg.artifact_dir / "manifest.json").is_file():
                 status = "missing"
             else:
                 try:
-                    candidate = load(cfg)
+                    started = perf_counter()
+                    candidate, manifest = load(cfg)
                     health = candidate.health()
                     if not health["ready"] or health["smoke"]:
                         raise ValueError("Invalid release")
                     version = health["version"]
+                    try:
+                        import psutil
+
+                        details["startup_ms"] = round(
+                            (time() - psutil.Process().create_time()) * 1000, 2
+                        )
+                    except ImportError:
+                        pass
+                    details = dict(
+                        **details,
+                        movies=health["movies"],
+                        catalogue_sha256=manifest["identity"]["catalogue"],
+                        preprocessing_sha256=manifest["identity"]["preprocessing"],
+                        policies=manifest["selection"],
+                        load_ms=round((perf_counter() - started) * 1000, 3),
+                        max_top_k=cfg.max_top_k,
+                    )
                     app.state.engine = candidate
                     status = "ready"
                 except Exception as exc:
@@ -61,7 +135,9 @@ def create_app(settings: Settings | None = None):
                         json.dumps({"event": "model_load_failed", "error": type(exc).__name__})
                     )
                     status = "error"
-        app.state.info = ModelInfo(status=status, ready=status == "ready", version=version)
+        app.state.info = ModelInfo(
+            status=status, ready=status == "ready", version=version, **details
+        )
         log.info(json.dumps({"event": "startup", "model": status}))
         try:
             yield
@@ -94,6 +170,7 @@ def create_app(settings: Settings | None = None):
     @app.middleware("http")
     async def correlation(req: Request, call_next):
         raw = req.headers.get("x-request-id", "")
+        started = perf_counter()
         req.state.request_id = raw if re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", raw) else str(uuid4())
         try:
             response = await call_next(req)
@@ -115,6 +192,8 @@ def create_app(settings: Settings | None = None):
                     "requestId": req.state.request_id,
                     "path": req.url.path,
                     "status": response.status_code,
+                    "duration_ms": round((perf_counter() - started) * 1000, 3),
+                    "inference_ms": getattr(req.state, "inference_ms", None),
                 }
             )
         )
@@ -124,14 +203,78 @@ def create_app(settings: Settings | None = None):
     def live() -> Live:
         return Live()
 
-    @app.get("/model/info")
+    @app.get("/model/info", response_model_exclude_unset=True)
     def info() -> ModelInfo:
-        return app.state.info
+        result = app.state.info
+        if result.startup_ms is None:
+            return result
+        import psutil
+
+        mem = psutil.Process().memory_info()
+        peak = getattr(mem, "peak_wset", None)
+        if peak is None:
+            import resource
+
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+        return result.model_copy(
+            update={"rss_mib": round(mem.rss / 2**20, 2), "peak_mib": round(peak / 2**20, 2)}
+        )
 
     @app.get("/health/ready", response_model=ModelInfo, responses={503: {"model": ModelInfo}})
     def ready():
         model = app.state.info
-        return JSONResponse(status_code=200 if model.ready else 503, content=model.model_dump())
+        return JSONResponse(
+            status_code=200 if model.ready else 503, content=model.model_dump(exclude_unset=True)
+        )
+
+    def recommend(payload, req, res):
+        engine = app.state.engine
+        info = app.state.info
+        if payload.limit > cfg.max_top_k:
+            raise HTTPException(422, "Limit exceeds configured maximum")
+        if engine is None or not info.ready:
+            raise HTTPException(503, "Inference unavailable")
+        similar = isinstance(payload, Similar)
+        ids = {payload.movie_id} if similar else {x.movie_id for x in payload.history}
+        if any(i >= info.movies for i in ids):
+            raise HTTPException(404, "Unknown canonical movie ID")
+        started = perf_counter()
+        if similar:
+            rows = engine.recommend_similar(payload.movie_id, limit=payload.limit)
+        else:
+            rows = engine.recommend_for_user(
+                [x.model_dump() for x in payload.history], limit=payload.limit
+            )
+        req.state.inference_ms = round((perf_counter() - started) * 1000, 4)
+        res.headers["Server-Timing"] = f"inference;dur={req.state.inference_ms}"
+        ranked = Ranked(
+            items=rows,
+            catalogue_sha256=info.catalogue_sha256,
+            preprocessing_sha256=info.preprocessing_sha256,
+            version=info.version,
+        )
+        if len(rows) > payload.limit:
+            raise RuntimeError("Engine exceeded limit")
+        for rank, item in enumerate(ranked.items, 1):
+            if (
+                item.movie_id in ids
+                or item.rank != rank
+                or item.movie_id >= info.movies
+                or item.model_version != info.version
+            ):
+                raise RuntimeError("Inconsistent engine output")
+            ids.add(item.movie_id)
+        return ranked
+
+    errors = {n: {"model": Failure} for n in (404, 422, 500, 503)}
+
+    @app.post("/recommendations/similar", responses=errors)
+    def similar(payload: Similar, req: Request, res: Response) -> Ranked:
+        return recommend(payload, req, res)
+
+    @app.post("/recommendations/personal", responses=errors)
+    def personal(payload: Personal, req: Request, res: Response) -> Ranked:
+        return recommend(payload, req, res)
 
     return app
 

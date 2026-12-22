@@ -16,7 +16,7 @@ def test_health(tmp_path, enabled, state):
         assert ready.status_code == 503 and ready.json() == info
         missing = client.get("/absent")
         assert missing.json()["requestId"] == missing.headers["x-request-id"]
-        assert len(client.get("/openapi.json").json()["paths"]) == 3
+        assert len(client.get("/openapi.json").json()["paths"]) == 5
 
 
 def test_bad_config():
