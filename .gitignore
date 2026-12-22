@@ -1,34 +1,65 @@
+# Local settings and credentials
+.env*
+!.env.example
+.npmrc
+.pypirc
+credentials.json
+secrets.json
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Python environments, caches and test output
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
 .venv/
+.venv-*/
 venv/
 .local-deps/
 .encoder-deps/
 .hf-cache/
-.env*
-!.env.example
+
+# Private data and generated ML bundles. Keep source notebooks and reviewed docs.
 /artifacts/*
 !/artifacts/.gitkeep
 *.csv
+*.tsv
+*.csv.gz
+*.tsv.gz
 *.parquet
 *.pkl
+*.joblib
 *.zip
 *.pt
+*.pth
+*.ckpt
+*.onnx
 *.npy
 *.npz
 *.faiss
 *.safetensors
 
+# Node dependencies and build output
 node_modules/
 dist/
 coverage/
 *.tsbuildinfo
-.ruff_cache/
+.eslintcache
+.vite/
+
+# Local runtime and database files
 *.log
 *.dump
 *.sql.gz
 /postgres-data/
 /reports/local/
-/ml-service/.venv/
