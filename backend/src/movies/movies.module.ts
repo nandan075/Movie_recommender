@@ -7,7 +7,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { IsInt, Max, Min } from "class-validator";
+import { IsInt, IsOptional, IsString, Length, Max, Min } from "class-validator";
 import { Transform } from "class-transformer";
 import {
   ApiOkResponse,
@@ -24,6 +24,19 @@ const Integer = () =>
       : NaN,
   );
 class Pagination {
+  @ApiPropertyOptional({ description: "Literal title substring" })
+  @IsOptional()
+  @IsString()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @Length(1, 100)
+  q?: string;
+  @ApiPropertyOptional({ description: "Exclusive canonical ID cursor" })
+  @IsOptional()
+  @Integer()
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  after?: number;
   @ApiPropertyOptional({ default: 1, minimum: 1, maximum: 10000 })
   @Integer()
   @IsInt()
@@ -40,7 +53,7 @@ class Pagination {
 class Identity {
   @Integer() @IsInt() @Min(0) @Max(2147483647) id!: number;
 }
-class MovieView {
+export class MovieView {
   @ApiProperty() canonicalId!: number;
   @ApiProperty() title!: string;
   @ApiProperty({ type: Number, nullable: true }) year!: number | null;
@@ -54,7 +67,7 @@ class Page {
   @ApiProperty() limit!: number;
   @ApiProperty() hasMore!: boolean;
 }
-const select = {
+export const select = {
   canonicalId: true,
   title: true,
   year: true,
@@ -65,12 +78,23 @@ const select = {
 @Injectable()
 export class MoviesService {
   constructor(private readonly db: Database) {}
-  async list({ page, limit }: Pagination): Promise<Page> {
+  async list({ page, limit, q, after }: Pagination): Promise<Page> {
     const rows = await this.db.movie.findMany({
-      where: { available: true },
+      where: {
+        available: true,
+        ...(q
+          ? {
+              title: {
+                contains: q.replace(/[\\%_]/g, "\\$&"),
+                mode: "insensitive" as const,
+              },
+            }
+          : {}),
+        ...(after !== undefined ? { canonicalId: { gt: after } } : {}),
+      },
       select,
       orderBy: { canonicalId: "asc" },
-      skip: (page - 1) * limit,
+      skip: after === undefined ? (page - 1) * limit : 0,
       take: limit + 1,
     });
     return {

@@ -69,6 +69,7 @@ model User {
 
 model CatalogSnapshot {
   id                  Int      @id
+  verifiedRows        Int      @default(0)
   catalogueSha256     String   @db.Char(64)
   preprocessingSha256 String   @db.Char(64)
   createdAt           DateTime @default(now()) @db.Timestamptz(3)

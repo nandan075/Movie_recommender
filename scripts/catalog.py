@@ -38,6 +38,13 @@ def verified(root):
         if p.stat().st_size != files[name]["bytes"] or digest != files[name]["sha256"]:
             raise ValueError(f"Invalid source file {name}")
     identity = info["identity"]
+    if not identity["smoke"]:
+        with (root / "manifest.json").open("rb") as stream:
+            if (
+                hashlib.file_digest(stream, "sha256").hexdigest()
+                != "79391b3d15afbb03848df4cbd152773f4c3c8a2a4ca6aba56dcca0f1018e1030"
+            ):
+                raise ValueError("Notebook 01 is not paired with the approved 08 release")
     if (
         identity["catalogue"] != files[FILES[0]]["sha256"]
         or identity["preprocessing"] != files[FILES[3]]["sha256"]
@@ -207,19 +214,30 @@ def resolve(db, ids):
 
 
 def import_catalog(db, root, batch_size=2000):
+    if not db.execute("SELECT pg_try_advisory_lock(801083)").fetchone()[0]:
+        raise ValueError("Catalogue import already running")
+    try:
+        return _import_catalog(db, root, batch_size)
+    finally:
+        db.execute("SELECT pg_advisory_unlock(801083)")
+
+
+def _import_catalog(db, root, batch_size):
     if not 1 <= batch_size <= 10000:
         raise ValueError("Invalid batch size")
     start = perf_counter()
     identity = verified(root)
     src = pq.ParquetFile(root / FILES[0])
     n = src.metadata.num_rows
+    if not identity["smoke"] and n != 1538596:
+        raise ValueError("Expected the full Notebook 08 catalogue")
     if n != json.loads((root / FILES[3]).read_text(encoding="utf8"))["union_movies"]:
         raise ValueError("Row count mismatch")
     ml, tmdb = mappings(root, n)
     with db.transaction():
         pair = (identity["catalogue"], identity["preprocessing"])
         db.execute(
-            'INSERT INTO "CatalogSnapshot" VALUES (1,%s,%s) ON CONFLICT DO NOTHING',
+            'INSERT INTO "CatalogSnapshot" (id,"catalogueSha256","preprocessingSha256") VALUES (1,%s,%s) ON CONFLICT DO NOTHING',
             pair,
         )
         if (
@@ -229,6 +247,7 @@ def import_catalog(db, root, batch_size=2000):
             != pair
         ):
             raise ValueError("Different catalogue snapshot. Use an independent database.")
+        db.execute('UPDATE "CatalogSnapshot" SET "verifiedRows"=0 WHERE id=1')
     report = dict(
         identity=identity,
         source=n,
@@ -237,14 +256,40 @@ def import_catalog(db, root, batch_size=2000):
         unchanged=0,
         duplicates=0,
         rejected=[],
+        optional_imdb_omitted=0,
         missing=Counter(),
     )
     seen = bytearray(n)
     processed = 0
-    for batch in src.iter_batches(batch_size=batch_size):
+    # IMDb is optional. Ambiguous IDs must never shadow a canonical TMDB/ML row.
+    imdb_counts = Counter()
+    for batch in src.iter_batches(columns=["imdb_id"]):
+        imdb_counts.update(x for x in batch.column(0).to_pylist() if x)
+    columns = [
+        "movie_id",
+        "title",
+        "key",
+        "tmdb_id",
+        "in_movielens",
+        "imdb_id",
+        "original_language",
+        "year",
+        "release_date",
+        "genres",
+        "original_title",
+        "overview",
+        "is_indian",
+        "has_base_cf",
+        "in_tmdb",
+    ]
+    for batch in src.iter_batches(batch_size=batch_size, columns=columns):
         rows = []
         for row in batch.to_pylist():
             try:
+                imdb = row["imdb_id"]
+                if imdb and (imdb_counts[imdb] != 1 or not re.fullmatch("tt[0-9]+", imdb)):
+                    row["imdb_id"] = None
+                    report["optional_imdb_omitted"] += 1
                 item = normalize(row, ml, tmdb)
                 i = item["canonical"]
                 if seen[i]:
@@ -303,6 +348,12 @@ def import_catalog(db, root, batch_size=2000):
     ]
     report["seconds"] = round(perf_counter() - start, 4)
     report["complete"] = report["valid"] == report["movies"] == report["canonical_matches"] == n
+    if report["complete"]:
+        db.execute('UPDATE "CatalogSnapshot" SET "verifiedRows"=%s WHERE id=1', (n,))
+        db.execute('ANALYZE "Movie"')
+    report["database_bytes"] = db.execute("SELECT pg_database_size(current_database())").fetchone()[
+        0
+    ]
     return report
 
 
@@ -315,10 +366,17 @@ if __name__ == "__main__":
     parser.add_argument("--report", type=Path, default=Path("reports/local/import.json"))
     parser.add_argument("--batch-size", type=int, default=2000)
     parser.add_argument("--resolve", nargs="+", type=int)
+    parser.add_argument("--fixture", action="store_true", help="Only for a dedicated test database")
     opts = parser.parse_args()
     opts.report.parent.mkdir(parents=True, exist_ok=True)
     try:
         with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as db:
+            if not opts.resolve:
+                smoke = verified(opts.source)["smoke"]
+                if smoke != opts.fixture or (smoke and not db.info.dbname.endswith("_test")):
+                    raise ValueError(
+                        "Smoke imports require --fixture and a dedicated _test database"
+                    )
             report = (
                 resolve(db, opts.resolve)
                 if opts.resolve
