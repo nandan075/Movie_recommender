@@ -7,12 +7,13 @@ The reviewed export is already available. Keep the Kaggle steps below for proven
 From PowerShell in the repository root with Python 3.13 and the service environment from [setup](development_setup.md), run each step only after its predecessor succeeds.
 
 ```powershell
+$env:KAGGLE_INPUT_DIR = "$HOME\Downloads"
+if (Test-Path artifacts\inputs08\08_final_models.zip) { $env:KAGGLE_INPUT_DIR = "$PWD\artifacts\inputs08" }
 .\.venv\Scripts\python.exe -m scripts.release08 reference
 .\.venv\Scripts\python.exe -m scripts.release08 check
 python -m venv artifacts\cpu-env
 .\artifacts\cpu-env\Scripts\python.exe -m pip install -r ml-service\requirements.txt -r ml-service\engine.txt
-$env:KAGGLE_INPUT_DIR = "$HOME\Downloads"
-$env:ARTIFACT_DIR = "$PWD\artifacts\release-08"
+$env:ARTIFACT_DIR = "$PWD\artifacts\final"
 $env:OMP_NUM_THREADS = "4"
 $env:OPENBLAS_NUM_THREADS = "1"
 $env:MKL_NUM_THREADS = "1"
@@ -20,7 +21,7 @@ $env:MKL_NUM_THREADS = "1"
 .\artifacts\cpu-env\Scripts\python.exe -m scripts.release08 replay
 ```
 
-The first command audits the saved 08 rankings without an engine. The second checks upstream manifest hashes and runtime payloads. Set KAGGLE_INPUT_DIR before both commands if the inputs are elsewhere. The release CLI also accepts `--inputs` and `--dest` and reads process variables directly. Assembly requires a fresh directory, separate from any empty Docker bind mount. The reference and replay actions are read-only with respect to the release. Skip assembly if verifying an existing release. The replay checks exact IDs and order, numeric tolerances and fingerprints, and requires the historical Notebook 01 splits. Keep the engine stopped during replay on a 16 GB laptop. Avoid simultaneous heavy workloads and monitor free memory. See [startup and HTTP checks](phase1_completion_report.md#j-final-verdict-and-independent-verification).
+The first command audits the saved 08 rankings without an engine. The second checks upstream manifest hashes and runtime payloads. Set KAGGLE_INPUT_DIR before both commands if the inputs are elsewhere. The release CLI also accepts `--inputs` and `--dest` and reads process variables directly. Assembly requires a fresh directory. If Compose already created an empty bind mount at this path, choose a new name and set ARTIFACT_DIR accordingly. The reference and replay actions are read-only with respect to the release. Skip assembly if verifying an existing release. The replay checks exact IDs and order, numeric tolerances and fingerprints, and requires the historical Notebook 01 splits. Keep the engine stopped during replay on a 16 GB laptop. Avoid simultaneous heavy workloads and monitor free memory. See [startup and HTTP checks](phase1_completion_report.md#j-final-verdict-and-independent-verification).
 
 ## Historical validation on Kaggle
 

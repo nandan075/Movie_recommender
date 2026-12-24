@@ -1,8 +1,8 @@
 # CineMatch Phase 1 completion report
 
-**22 December 2026 · Acceptance blocked · Phase 2 on hold**
+**24 December 2026 | Native CPU integration verified | Full-model Docker run pending | Phase 2 on hold**
 
-The integration code and development checks are complete. Three missing original exports prevent acceptance with the approved model and catalogue. No model was retrained. No Notebook 09 challenger, substitute production model or new notebook was introduced.
+The three missing downloads were supplied and verified. The Windows CPU stack now serves the full Notebook 08 release and catalogue. Local regression, browser and performance checks passed. The earlier Compose test covered disabled inference and a fixture database. Loaded-model Compose verification remains open. No training, challenger promotion or Phase 2 work took place.
 
 ## A. Initial repository audit
 
@@ -10,7 +10,7 @@ The clean starting branch was `feature/notebook09-cold-start` at `7f0d047b9bb695
 
 The repository already contained notebooks 01–09, Python ranking and assembly code, a Prisma schema, an importer, health probes, a NestJS preview, a React shell, Compose definitions and tests. The [historical handoff](phase1_report.md) covered the foundation. The current Phase 1 scope adds search, details, inference, enrichment, deployment checks and performance evidence. No separate roadmap file was found. The prior architecture described the recommendation call as future work.
 
-The gaps were a release-specific validation path, both HTTP prediction contracts, catalogue completion checks, browser integration, live Docker evidence, latency instrumentation and full-data verification. The audit found the reviewed archives from 04 through 09. Searches of the project, local downloads, likely user data directories and caches found only small test inputs for the earlier stages.
+The gaps were a release-specific validation path, both HTTP prediction contracts, catalogue completion checks, browser integration, live Docker evidence, latency instrumentation and full-data verification. The initial audit found the reviewed archives from 04 through 09. Searches of the project, local downloads, likely user data directories and caches found only small test inputs for the earlier stages.
 
 ## B. Implementation summary
 
@@ -29,14 +29,14 @@ The reviewed release is **cinematch-08-ecc3331475380f9d**. It uses 02 semantic e
 
 - The 08 manifest SHA-256 was `a062e5f2190712c2395de3151cdc3f3d6e81d5679f1fd121c36dfc0fca27e1ad`. All 16 listed payloads passed size and SHA-256 checks. All 19 local runtime source digests matched.
 - Verified the upstream manifests and required payloads in `04_hybrid.zip` (1), `06_optimization.zip` (2) and `07_ranking_optimization.zip` (4). The deployment plan has no dependency on 05 or 09 at runtime.
-- The plan specifies 15 runtime files and three metadata files totaling **5,523,269,195 bytes (5.14 GiB)** before manifest overhead. Reconstructing the expected manifest from the reviewed plan matched the deployment pin. This is a projected payload size. The full directory, its final disk usage and successful loading remain unverified.
+- On 24 December, verified the original 01, 02 and 03 manifests and payloads against 08. The assembled `artifacts/final` contains 15 runtime files plus three metadata files totaling **5,523,269,195 bytes (5.14 GiB)** and a separate verified manifest, for 5,523,289,381 bytes total. All 1,538,596 canonical keys agree between 01 and 06. The 02 embedding matrix has 1,538,596 rows by 384 float32 features. The 23,352 movie factors match the exact base-CF mask, and both item and user factors have width 64.
 - The CPU container rejected a smoke bundle through the deployment loader. A separate test-only engine probe loaded 36 synthetic movies. The production service never enabled smoke loading.
 
-### Required original exports
+### Verified original exports
 
-Place the original saved outputs paired with 08 under `C:\Users\saina\Downloads` alongside 04, 06, 07 and `08_final_models.zip`. Alternatively use one root specified by KAGGLE_INPUT_DIR. Preserve filenames, bytes and the original manifest.json in each stage. Download the saved Kaggle output folders, including the files visible outside any stage ZIP. A resume checkpoint alone cannot be used.
+The supplied `results.zip`, `results (1).zip` and `results (2).zip` held 01, 02 and 03 respectively. Verified stage files were staged in `artifacts/inputs08` alongside copies of the original 04, 06, 07 and 08 ZIPs. The original downloads remain unchanged. On another machine, place the following named stage folders and later archives together under KAGGLE_INPUT_DIR. Keep the original manifest.json in each stage.
 
-| Missing location under that root | Files needed |
+| Location under that root | Files needed |
 | --- | --- |
 | `01_preprocessing` | manifest.json, catalogue.parquet, base_train.parquet and preprocessing_report.json for assembly. Also movielens_id_map.parquet and tmdb_id_map.parquet for import, plus base_dev.parquet, rank_train.parquet and test.parquet for replay. Supply the full extracted folder. |
 | `02_content` or `02_content.zip` | manifest.json, embeddings.npy, semantic.faiss, embedding_movie_ids.npy and tfidf.npz |
@@ -53,11 +53,21 @@ The reference audit read the selected Parquet rows, confirmed 2,500 unique query
 
 Notebook 09 recorded identical top tens on both 2,500-query test cohorts with zero reported NDCG and candidate recall error. The experimental movie rank strategy kept all 42 retrieved relevant cold items in its validation shortlist, yet none reached the top ten. No challenger qualified. These historical results reuse previously inspected data. They cannot establish independent generalization or laptop performance.
 
-Local engine replay remains blocked. The replay utility requires exact ID order, score absolute tolerance 1e-6 and relative tolerance 1e-5, and NDCG@10 and candidate recall absolute errors at most 1e-10. It uses the frozen historical cohorts and cutoffs.
+**Local replay passed on 24 December.** All 2,500 movie and 2,500 personal queries reproduced the exact top-ten ID order. The frozen cutoffs and original test cohorts were used. Scores matched within absolute tolerance 1e-6 and relative tolerance 1e-5. Absolute NDCG@10 and candidate recall errors stayed within 1e-10. The full command took about 168 seconds including file checks and loading.
 
 ## D. Database verification
 
-Real rows imported in this run **none**. The target is 1,538,596 canonical rows. Full duration, disk use, plans, missing IDs and cross-service identity remain open.
+**Real Windows PostgreSQL 17.12 run, 24 December.** The first import inserted 1,538,596 movies in 380.4674 seconds. The repeat took 154.1922 seconds with all 1,538,596 unchanged, zero inserts and zero updates. Database sizes after each pass were 1,323,292,339 and 1,324,218,035 bytes. Both passes used batches of 4,000, with PostgreSQL hash joins, merge joins and JIT disabled for these importer sessions. Times include other setup activity on the laptop.
+
+No rows were rejected, duplicated or missing. The importer omitted 8,793 ambiguous or malformed optional IMDb associations. It retained 1,538,325 TMDB links, 87,585 MovieLens links and 687,975 IMDb links. The 1,515,244 movies without base collaborative factors reinforce the importance of cold-start evaluation.
+
+A streaming comparison matched every database canonical ID and source key to both original Parquet mappings and confirmed both fingerprints. All 1,421 distinct movie-route and 731 distinct personal-route IDs from the saved ten-item lists resolved to available movies. Full-database EXPLAIN ANALYZE used the partial canonical index for a single ID and a cursor above 1,500,000 (0.229 and 0.053 ms), and the trigram index for an Interstellar substring (26.248 ms). These are single plan samples.
+
+After a clean PostgreSQL shutdown and restart, the count remained 1,538,596, with canonical IDs from 0 to 1,538,595 and both fingerprints unchanged. The database was stopped again and retained for local use.
+
+The two ignored local import reports are `reports/local/08-first.json` and `reports/local/08-repeat.json`.
+
+The earlier fixture measurements below remain available for comparison.
 
 | Isolated synthetic database | First import | Repeat import | Database size |
 | --- | ---: | ---: | ---: |
@@ -68,10 +78,19 @@ Both migrations applied. The new partial indexes cover available titles with pg_
 
 ## E. API and Docker verification
 
+### 24 December full-data verification
+
+- Started the actual CPU engine, NestJS and Vite on local loopback ports 18080, 13010 and 15173. For this test the Node launcher restricted the listening address to loopback. Both readiness probes returned 200. Model info reported the pinned version, two hashes, expected policies and 1,538,596 movies.
+- Headless Chrome at a 380-pixel viewport displayed real search results, details for canonical ID 0, similar movies and the personal preview. Both POST routes returned 200 and rendered lists. The browser observed no horizontal overflow.
+- A separate check compared 12 movie inputs and 12 three-event histories across warm and cold IDs. All 240 results matched on canonical ID, title, rank, strategy and score within tolerance. Empty history returned ten popularity results. Six invalid or out-of-range HTTP requests returned the expected 400, 404 or 422 responses with their request IDs.
+- The local browser and test processes were stopped. No second engine was running during replay or benchmarking.
+
+### Earlier fixture and Compose checks
+
 - Live native services returned browse, search and canonical detail responses. Headless Chrome exercised a 380-pixel viewport, title search, details, both recommendation-unavailable states and the horizontal overflow check. No HTTP interception was used.
 - Both NestJS POST routes reached FastAPI on a populated fixture database. Matching request IDs and 503 responses were observed with inference disabled. The positive payload, timeout, retry, enrichment and ordering tests used controlled dependencies. See the [API contract](api_conventions.md).
 - In a temporary private WSL Ubuntu Docker environment, Compose configuration, builds, startup and rebuild passed. PostgreSQL, FastAPI, NestJS and Vite were healthy with LOAD_MODEL=false. Model info and liveness returned 200. Model readiness correctly returned 503. The frontend container reached the backend, NestJS reached ML and PostgreSQL, and all 36 rows survived a database restart. The separate CPU build imported the engine with CPU PyTorch.
-- The temporary Compose stack and daemon were stopped and their isolated WSL scratch storage was removed. A persistent Docker installation was unavailable. Full-model container readiness, real successful predictions and a complete real browser round trip remain open.
+- The temporary Compose stack and daemon were stopped and their isolated WSL scratch storage was removed. A persistent Docker installation was unavailable. The native run above closed the real prediction and browser checks. Docker remains unavailable on the host. WSL reported 7,531 MiB total and 6,772 MiB free before loading any containers. The measured native worker alone peaked at 6,959 MiB. Full-model Compose was left unverified on this configuration.
 
 ## F. Testing results
 
@@ -84,7 +103,7 @@ Both migrations applied. The new partial indexes cover available titles with pg_
 | FastAPI Pytest | 18 | 0 | 0 |
 | **Total unique automated cases** | **99** | **0** | **0** |
 
-Prisma generation and migration, both ESLint and TypeScript checks, both production builds, Ruff lint and format checks passed. Warnings concerned Prisma configuration, Starlette's HTTPX test client and SWIG deprecations. Browser, Docker, archive and live probes are additional checks. The missing-input preflight exits unsuccessfully as designed. Real-data checks were never run and are outside the test count.
+Prisma generation and migration, both ESLint and TypeScript checks, both production builds, Ruff lint and format checks passed. Warnings concerned Prisma configuration, Starlette's HTTPX test client and SWIG deprecations. Browser, Docker, archive and live probes are additional checks. The 99 cases are the earlier automated suite. The release preflight, 5,000-query CPU replay, one-to-one database check, benchmark, browser run and live HTTP checks on 24 December are separate from that count. The pinned CPU environment passed pip check.
 
 ## G. Performance results
 
@@ -97,7 +116,34 @@ Native process launch to responding probe, including polling, measured **2.465 s
 | Compose SQL title by ID | 30 | 0.3765 | 0.8753 | 1.2877 | Unrecorded |
 | Compose NestJS movie details HTTP | 30 | 4.0015 | 5.0971 | 5.7836 | Unrecorded |
 
-Full-scale model load time, resident and peak RAM, first and warm predictions, serial and two-client throughput, inter-service overhead and end-to-end recommendation percentiles are **unmeasured**. No comparison with historical inference speed is justified yet. The benchmark records one first call per mode, direct FastAPI HTTP and engine time, then serial and two-client NestJS timings. The first mode can warm shared resources for the second. Engine timing includes lock wait. Subtracting inference from the ML round trip estimates transport, validation and serialization together. It does not isolate network latency. Memory fields measure the ML process only.
+### Real release on the Windows CPU
+
+A single worker with OMP_NUM_THREADS=4, OPENBLAS_NUM_THREADS=1 and MKL_NUM_THREADS=1 loaded the reviewed bundle in **43.965 s**. FastAPI reported 45.102 s from process creation through initialization. Measured launch-to-probe times including polling were 45.54 s for FastAPI, 8.57 s for NestJS and 2.34 s for Vite. These are individual observations. Process RSS was 6,447.62 MiB at readiness and 5,246.45 MiB after the benchmark. Peak working set was 6,958.51 MiB (6.80 GiB). These numbers exclude the OS, PostgreSQL, browser and NestJS.
+
+The first movie API call took **275.33 ms** including 211.84 ms of engine time. The first personal call took **68.46 ms** including 52.43 ms of engine time. The personal test followed the movie workload, so it shared previously loaded resources. Neither measurement includes process startup.
+
+| Real path or timed component | P50 ms | P95 ms | P99 ms | Requests or queries/s |
+| --- | ---: | ---: | ---: | ---: |
+| SQL lookup | 0.18 | 0.60 | 0.75 | 3679.99 |
+| NestJS details | 2.93 | 4.20 | 5.16 | 312.88 |
+| Movie direct engine time | 8.03 | 33.97 | 60.86 | - |
+| Movie direct FastAPI HTTP | 11.79 | 38.17 | 64.65 | 55.70 |
+| Movie NestJS HTTP, one client | 17.87 | 48.62 | 49.80 | 39.07 |
+| Movie engine inside NestJS request | 6.25 | 26.33 | 27.80 | - |
+| Movie ML round trip excluding engine | 5.83 | 20.23 | 21.14 | - |
+| Movie metadata enrichment | 1.39 | 1.79 | 2.76 | - |
+| Movie NestJS HTTP, two clients | 21.83 | 61.13 | 67.30 | 66.01 |
+| Personal direct engine time | 19.41 | 35.32 | 38.52 | - |
+| Personal direct FastAPI HTTP | 23.47 | 38.53 | 41.12 | 41.37 |
+| Personal NestJS HTTP, one client | 33.35 | 38.58 | 44.49 | 29.75 |
+| Personal engine inside NestJS request | 13.89 | 20.57 | 21.27 | - |
+| Personal ML round trip excluding engine | 13.10 | 15.34 | 18.17 | - |
+| Personal metadata enrichment | 1.55 | 1.83 | 2.02 | - |
+| Personal NestJS HTTP, two clients | 36.97 | 45.01 | 51.05 | 51.19 |
+
+Each series used 100 calls against the full database and model. The client rotated through 12 movies with collaborative data, used three-event personal histories and requested six results. A dash indicates a nested measurement. Engine time includes any wait for the shared lock. The difference between the ML round trip and engine time includes transport, validation and serialization. Percentiles are calculated separately and cannot be added together. The benchmark measures HTTP from a local client. It excludes browser rendering and internet traffic.
+
+Direct engine P95 was **33.97 ms movie** and **35.32 ms personal**, above the historical Kaggle values of 23.93 and 23.30 ms. The serial NestJS workload measured 26.33 and 20.57 ms inside the same engine. The small repeating preview sample, warm caches, platform and query mix differ from the historical test cohorts. The ranking replay is the like-for-like correctness check. These timings describe this laptop only. The raw measurements are in the ignored local file `reports/local/benchmark08.json`.
 
 ## H. Backend and system design
 
@@ -118,7 +164,7 @@ Full-scale model load time, resident and peak RAM, first and warm predictions, s
 
 ## I. Git status
 
-Local branch `feature/phase1-inference-integration` starts at `7f0d047`. No upstream was configured. No push, merge or history rewrite was requested for this work. The final documentation commit contains this file. Resolve its hash with the commands below.
+Local branch `feature/phase1-inference-integration` starts at `7f0d047`. The initial integration handoff was `45b87a4`. The real-data follow-up is the documentation commit containing this version of the report. No upstream was configured. No push, merge or history rewrite was performed. Resolve the final hash with the commands below.
 
 | Commit | Subject |
 | --- | --- |
@@ -128,7 +174,8 @@ Local branch `feature/phase1-inference-integration` starts at `7f0d047`. No upst
 | `714930d` | feat(frontend): browse the catalogue and preview recommendations |
 | `c83967b` | build(docker): configure one CPU inference worker and model readiness |
 | `7fdd6e2` | test(integration): check live browser flows and benchmark request latency |
-| `HEAD` at handoff | docs(phase-1): record integration results and release blockers |
+| `45b87a4` | docs(phase-1): record integration results and release blockers |
+| `HEAD` at verification handoff | docs(phase-1): record full catalogue and Notebook 08 CPU verification |
 
 ```powershell
 git status --short --branch
@@ -142,25 +189,42 @@ Expected handoff status is the branch line alone. Private archives, model bundle
 
 ## J. Final verdict and independent verification
 
-**Phase 1 is open. Phase 2 is neither approved nor started.**
+**Native Phase 1 verification passed. Full-model Docker verification remains open. Phase 2 requires review and approval.**
 
 | Acceptance area | Status |
 | --- | --- |
 | Service and UI code, automated suites, documentation and disclosure of cold-start limits | Passed within the tested scope |
-| NestJS to FastAPI, Compose, canonical mapping and UI | Partial. Fixture, process and unavailable paths verified. Real success paths remain open. |
-| Assembly, real model readiness, full PostgreSQL import and identity checks | Blocked on 01, 02 and 03 |
-| Full-data integration, browser predictions, local engine regression and loaded CPU benchmarks | Awaiting the release and catalogue |
+| NestJS to FastAPI, canonical mapping and UI | Passed with the actual release and catalogue on Windows |
+| Assembly, real model readiness, full PostgreSQL import and identity checks | Passed |
+| Full-data integration, browser predictions, local engine regression and loaded CPU benchmarks | Passed on the native stack |
+| Compose integration | Four services, DNS, startup and persistence passed in fixture mode. Full-model readiness and HTTP benchmarks in Compose remain unverified. |
 
 Use PowerShell at the repository root. The [setup guide](development_setup.md) covers private .env creation, Node and Python dependencies and commands to reproduce the automated suites with a dedicated test database. A running Compose installation or native PostgreSQL 17 is required for the database. The following steps assume the example ports and credentials from your private .env. Run each command only when the preceding check has succeeded.
 
-**1. Check the available archive and then the complete inputs.** The second command currently reports the missing stages. After supplying them, follow [local CPU release](deployment_preparation.md#local-cpu-release) to install the pinned runtime, assemble into a fresh release-08 directory and replay both cohorts before starting any inference server.
+**1. Check the release.** The commands below use this workstation's already assembled bundle. For a new installation, follow [local CPU release](deployment_preparation.md#local-cpu-release) first. An assembly destination must be new. Stop any inference server before running replay.
 
 ```powershell
+$env:KAGGLE_INPUT_DIR = "$PWD\artifacts\inputs08"
+$env:ARTIFACT_DIR = "$PWD\artifacts\final"
+$env:OMP_NUM_THREADS = "4"
+$env:OPENBLAS_NUM_THREADS = "1"
+$env:MKL_NUM_THREADS = "1"
 .\.venv\Scripts\python.exe -m scripts.release08 reference
 .\.venv\Scripts\python.exe -m scripts.release08 check
+.\artifacts\cpu-env\Scripts\python.exe -m scripts.release08 replay
 ```
 
-**2. Prepare the development database and import twice.** Use a fresh database or one already tied to this same snapshot. If PostgreSQL runs natively, omit the two Compose commands. The role must be able to create pg_trgm.
+**2. Reuse the local database or prepare a new one.** The verified native instance was stopped after testing. To reuse it without reimporting, run the following in PowerShell from the project root. Repeat the DATABASE_URL line in the NestJS and benchmark terminals. Keep this local file private. A new Compose database uses a different volume and needs its own import.
+
+```powershell
+$pg = "$PWD\artifacts\phase1-pg\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe"
+& $pg -D "$PWD\artifacts\pg-release08\cluster" -l "$PWD\artifacts\pg-release08\db.log" -w start
+$env:DATABASE_URL = (Get-Content artifacts/pg-release08/.env -Raw).Trim().Substring(13)
+```
+
+After stopping the apps, run `& $pg -D "$PWD\artifacts\pg-release08\cluster" -m fast -w stop` in that same terminal.
+
+For a **new** database, use these commands instead. Use a fresh database or one already tied to this same snapshot. If PostgreSQL runs natively, omit the two Compose commands. The role must be able to create pg_trgm.
 
 ```powershell
 docker compose config --quiet
@@ -171,18 +235,18 @@ npm.cmd --prefix backend run generate
 npm.cmd --prefix backend run migrate
 npm.cmd --prefix backend run build
 npm.cmd --prefix frontend ci
-.\.venv\Scripts\python.exe scripts/catalog.py "$HOME\Downloads\01_preprocessing" --report reports/local/first.json
-.\.venv\Scripts\python.exe scripts/catalog.py "$HOME\Downloads\01_preprocessing" --report reports/local/repeat.json
+.\.venv\Scripts\python.exe scripts/catalog.py "$env:KAGGLE_INPUT_DIR\01_preprocessing" --report reports/local/first.json
+.\.venv\Scripts\python.exe scripts/catalog.py "$env:KAGGLE_INPUT_DIR\01_preprocessing" --report reports/local/repeat.json
 ```
 
 Require complete=true, all 1,538,596 canonical IDs and a fully unchanged repeat. Keep test and development databases separate.
 
-**3. Start a single native CPU worker.** On this 16 GB machine the isolated WSL environment had about 7.4 GiB available. A full bundle can require much more memory than its disk size. Prefer native Python with only PostgreSQL in Docker. Close heavy workloads first. Stop on memory pressure. Do not run a second engine during replay. Use three terminals in the repository root.
+**3. Start a single native CPU worker.** The 16 GB Windows laptop successfully ran the full native stack. Use only one worker, stop replay first and avoid simultaneous memory-heavy workloads. Start each application from its own PowerShell terminal at the repository root. If using the retained native database, set DATABASE_URL in terminals 2 and 4 as shown in step 2.
 
 ```powershell
 # Terminal 1
 $env:LOAD_MODEL = "true"
-$env:ARTIFACT_DIR = "$PWD\artifacts\release-08"
+$env:ARTIFACT_DIR = "$PWD\artifacts\final"
 $env:OMP_NUM_THREADS = "4"
 $env:OPENBLAS_NUM_THREADS = "1"
 $env:MKL_NUM_THREADS = "1"
@@ -201,7 +265,7 @@ For a full Compose trial, first stop all three native apps with Ctrl+C. Ensure t
 
 ```powershell
 $env:LOAD_MODEL = "true"
-$env:ARTIFACT_DIR = "./artifacts/release-08"
+$env:ARTIFACT_DIR = "./artifacts/final"
 docker compose up --build -d --wait --wait-timeout 360
 docker compose ps
 ```
@@ -212,7 +276,7 @@ docker compose ps
 Invoke-RestMethod http://localhost:8000/health/ready
 Invoke-RestMethod http://localhost:8000/model/info
 Invoke-RestMethod http://localhost:3000/api/v1/health/ready
-.\.venv\Scripts\python.exe scripts/benchmark.py --requests 100 --report reports/local/benchmark.json
+.\.venv\Scripts\python.exe scripts/benchmark.py --requests 100 --report reports/local/benchmark-repeat.json
 node scripts/browser-smoke.mjs
 ```
 

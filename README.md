@@ -8,7 +8,7 @@ See the [original foundation report](docs/phase1_report.md), [service architectu
 
 ## Final validation and Python inference
 
-[Notebook 08](notebooks/08_final_model_validation.ipynb) is frozen at `cinematch-08-ecc3331475380f9d` with movie `rollback` and personal `sparse_0`. Notebook 09 improved experimental shortlisting, but no challenger qualified. Neither selected route returned a relevant cold item in the held-out top ten. The full local release needs the original Notebook 01, 02 and 03 exports. Run `python -m scripts.release08 check` before assembly.
+[Notebook 08](notebooks/08_final_model_validation.ipynb) is frozen at `cinematch-08-ecc3331475380f9d` with movie `rollback` and personal `sparse_0`. Notebook 09 improved experimental shortlisting, but no challenger qualified. Neither selected route returned a relevant cold item in the held-out top ten. The full release and 1,538,596-row PostgreSQL catalogue were verified locally. For a new installation, follow the [CPU release instructions](docs/deployment_preparation.md#local-cpu-release).
 
 Read the [architecture](docs/model_architecture.md), [evaluation and local tests](docs/model_evaluation.md), [Python interface](docs/inference_api.md), [artifact contract](docs/artifact_manifest.md), [Kaggle and assembly instructions](docs/deployment_preparation.md) and [limitations](docs/known_limitations.md).
 
