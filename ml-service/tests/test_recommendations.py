@@ -57,8 +57,30 @@ def test_pending_and_pin(tmp_path):
         assert c.post(PERSONAL, json={"history": []}).status_code == 503
 
 
+def test_failed_warmup_keeps_predictions_unavailable(tmp_path, monkeypatch):
+    (tmp_path / "manifest.json").write_text("{}")
+    probe = Probe()
+    calls = []
+
+    def fail(history, limit):
+        calls.append("personal")
+        raise RuntimeError("warmup failed")
+
+    monkeypatch.setattr(probe, "recommend_similar", lambda *a, **kw: calls.append("similar"))
+    monkeypatch.setattr(probe, "recommend_for_user", fail)
+    monkeypatch.setattr(main, "load", lambda cfg: (probe, {}))
+    app = main.create_app(Settings(artifact_dir=tmp_path, load_model=True))
+    with TestClient(app) as c:
+        assert calls == ["similar", "personal"]
+        assert c.get("/health/live").status_code == 200
+        assert c.get("/health/ready").status_code == 503
+        assert c.post(SIM, json={"movie_id": 0}).status_code == 503
+        assert app.state.engine is None
+
+
 def test_ready_and_order(running):
     c, _ = running
+    assert c.get("/model/info").json()["warmup_ms"] >= 0
     assert c.get("/health/ready").json()["policies"]["personal"] == "sparse_0"
     r = c.post(SIM, json={"movie_id": 0}, headers={"X-Request-ID": "case.1"})
     assert r.status_code == 200 and r.headers["x-request-id"] == "case.1"

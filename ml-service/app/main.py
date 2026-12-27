@@ -29,6 +29,7 @@ class ModelInfo(BaseModel):
     preprocessing_sha256: str | None = None
     policies: dict[str, str] | None = None
     load_ms: float | None = None
+    warmup_ms: float | None = None
     max_top_k: int | None = None
     startup_ms: float | None = None
     rss_mib: float | None = None
@@ -110,6 +111,14 @@ def create_app(settings: Settings | None = None):
                     health = candidate.health()
                     if not health["ready"] or health["smoke"]:
                         raise ValueError("Invalid release")
+                    # First access to mapped pages can exceed the API deadline after a restart.
+                    loaded = perf_counter()
+                    candidate.recommend_similar(0, limit=1)
+                    candidate.recommend_for_user(
+                        [dict(movie_id=i, rating=5, timestamp=1700000000 + i) for i in range(3)],
+                        limit=1,
+                    )
+                    details["warmup_ms"] = round((perf_counter() - loaded) * 1000, 3)
                     version = health["version"]
                     try:
                         import psutil
@@ -125,7 +134,7 @@ def create_app(settings: Settings | None = None):
                         catalogue_sha256=manifest["identity"]["catalogue"],
                         preprocessing_sha256=manifest["identity"]["preprocessing"],
                         policies=manifest["selection"],
-                        load_ms=round((perf_counter() - started) * 1000, 3),
+                        load_ms=round((loaded - started) * 1000, 3),
                         max_top_k=cfg.max_top_k,
                     )
                     app.state.engine = candidate
