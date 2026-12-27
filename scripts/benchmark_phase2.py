@@ -23,7 +23,9 @@ def run(output):
             def once(_):
                 start = time.perf_counter()
                 try:
-                    result = client.request(method, path.format(i=_), json=body, headers=headers)
+                    result = client.request(
+                        method, path.format(i=800000 + _), json=body, headers=headers
+                    )
                     return (
                         (time.perf_counter() - start) * 1000,
                         result.status_code,
@@ -52,7 +54,7 @@ def run(output):
         sample("search_warm", "GET", "/movies?q=interstellar", 40, 4)
         sample("movie_miss_first", "GET", "/movies/123", 1)
         sample("movie_repeated", "GET", "/movies/123", 40, 4)
-        sample("movie_distinct", "GET", "/movies/80000{i}", 20)
+        sample("movie_distinct", "GET", "/movies/{i}", 20)
         sample(
             "rating_write",
             "PUT",

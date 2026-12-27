@@ -128,7 +128,7 @@ try {
         JSON.stringify(term) +
         ");box.dispatchEvent(new Event('input',{bubbles:true}));})()",
     );
-    await js("document.querySelector('form').requestSubmit()");
+    await js("document.querySelector('input[type=search]').form.requestSubmit()");
     await waitFor(
       () => calls.slice(start).some((c) => c.url.includes("&q=") && c.status === 200),
       "title search",
@@ -198,7 +198,7 @@ try {
     await click("Create watchlist");
     await content("Browser list");
     await click("Profile and preferences");
-    await wait("document.querySelector('[name=languages]')");
+    await wait("!!document.querySelector('[name=languages]')");
     await field("languages","en");
     await click("Save profile");
     await content("Profile saved");
@@ -216,7 +216,7 @@ try {
     await click("Add to Browser list");
     await content("Added to watchlist");
     await click("My recommendations");
-    await wait("document.querySelector('[aria-label=\"Personal recommendations\"]')");
+    await wait("!!document.querySelector('[aria-label=\"Personal recommendations\"]')");
     await click("Sign out");
     await content("Sign in or create an account");
     console.log("Phase 2 browser registration, login, mutations, personalized recommendation and logout passed");
