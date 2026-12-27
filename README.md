@@ -1,5 +1,9 @@
 # CineMatch
 
+## Phase 2 backend
+
+Phase 2 adds PostgreSQL-backed accounts and sessions, ratings, reviews, private collections, consented activity, member recommendations, Redis and maintenance jobs. The [Phase 2 report](docs/phase2_completion_report.md) records validation and open items. See the [deployment instructions](docs/phase2_deployment_guide.md) and [API reference](docs/phase2_api_reference.md).
+
 ## Full-stack Phase 1
 
 **Phase 1 is closed.** The [closure report](docs/phase1_closure_report.md) records the three merges, 108 passing tests and post-merge verification with the real catalogue and Notebook 08. Use [v0.1.0-phase1](https://github.com/nandan075/Movie_recommender/tree/v0.1.0-phase1) for this baseline.
