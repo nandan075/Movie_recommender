@@ -2,6 +2,8 @@
 
 **Historical snapshot from 24 December 2026**
 
+Phase 1 is closed. See the [closure report](phase1_closure_report.md) for the merged baseline, verification results and deployment instructions.
+
 The [27 December acceptance report](phase1_final_acceptance.md) supersedes the test counts and Docker status below. The full deployment has since passed the 5,000-query replay and real catalogue checks. Use the [current runbook](phase1_docker_verification.md) for the persistent WSL setup.
 
 The three missing downloads were supplied and verified. The Windows CPU stack now serves the full Notebook 08 release and catalogue. Local regression, browser and performance checks passed. The earlier Compose test covered disabled inference and a fixture database. Loaded-model Compose verification remains open. No training, challenger promotion or Phase 2 work took place.

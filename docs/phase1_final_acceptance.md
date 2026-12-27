@@ -4,7 +4,7 @@
 
 ## Decision
 
-**Ready for human review for a single-user laptop deployment.** The previous blocker was running the full pipeline inside WSL2. The real catalogue, pinned model, production UI and API ran together. The main operating constraint is memory during loading and offline replay. Run one inference process and schedule offline jobs separately. Approval of this report and the dependent changes must precede merging or starting Phase 2.
+**Accepted and merged for local use.** The [closure report](phase1_closure_report.md) records the subsequent merges, post-merge checks and tagged baseline. The evidence below describes the acceptance run at e73cfe0. Keep one inference worker and schedule offline jobs separately.
 
 ## Work completed
 
@@ -131,7 +131,7 @@ This pass changed 22 paths.
 - Verification uses `scripts/browser-smoke.mjs`, `scripts/check.py`, `scripts/loadtest.py`, `scripts/resources.py`, `scripts/release08.py` and `scripts/test_acceptance.py`.
 - Documentation includes `README.md` and the API conventions, catalogue import, deployment preparation, development setup, full-stack architecture, Phase 1 completion and learning notes under `docs/`. New guides are `phase1_docker_verification.md`, `phase1_performance_benchmark.md` and this file.
 
-The main comparison includes the legacy app replacement, notebooks, ML modules, services and earlier integration work. The seven foundation commits end at 8878e7e. Four experimental commits end at 7f0d047. The eight prior integration commits run from a3be593 through fa8ca34. This acceptance pass preserves their history. Review the [foundation](https://github.com/nandan075/Movie_recommender/pull/1), [Notebook 09](https://github.com/nandan075/Movie_recommender/pull/2) and [inference integration](https://github.com/nandan075/Movie_recommender/pull/3) in dependency order. The integration PR targets the Notebook 09 branch so its diff starts at 7f0d047. Review of that code does not select its model.
+The main comparison includes the legacy app replacement, notebooks, ML modules, services and earlier integration work. The seven foundation commits end at 8878e7e. Four experimental commits end at 7f0d047. The eight prior integration commits run from a3be593 through fa8ca34. This acceptance pass preserves their history. The [foundation](https://github.com/nandan075/Movie_recommender/pull/1), [Notebook 09](https://github.com/nandan075/Movie_recommender/pull/2) and [inference integration](https://github.com/nandan075/Movie_recommender/pull/3) merged in dependency order. The integration PR originally targeted the Notebook 09 branch and was retargeted to main after its dependencies merged. Notebook 08 remains active.
 
 | Commit | Change |
 | --- | --- |
@@ -145,4 +145,4 @@ The main comparison includes the legacy app replacement, notebooks, ML modules, 
 
 Private environment files, data, database storage, model payloads, caches, dependencies and local logs remain outside Git. The container contexts exclude sensitive runtime files. The final branch tip and remote synchronization are available in the PR and handoff. No history was rewritten.
 
-**Recommendation** — Review the three changes together, then merge in dependency order if the local resource and cold-start limitations are acceptable. Suggested future tag is `v0.1.0-phase1` on the approved merged commit. Do not begin Phase 2 before explicit approval.
+**Disposition** — The approved changes merged in order. [Phase 1 closure](phase1_closure_report.md) supersedes the earlier review recommendation. Phase 2 implementation requires new instructions.

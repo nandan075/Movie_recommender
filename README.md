@@ -2,6 +2,8 @@
 
 ## Full-stack Phase 1
 
+**Phase 1 is closed.** The [closure report](docs/phase1_closure_report.md) records the three merges, 108 passing tests and post-merge verification with the real catalogue and Notebook 08. Use [v0.1.0-phase1](https://github.com/nandan075/Movie_recommender/tree/v0.1.0-phase1) for this baseline.
+
 The [final Phase 1 report](docs/phase1_final_acceptance.md) covers real-data acceptance, the [Docker runbook](docs/phase1_docker_verification.md) shows how to run the stack, and the [CPU benchmark](docs/phase1_performance_benchmark.md) compares Windows and WSL2. React browses and searches PostgreSQL through NestJS. NestJS calls FastAPI for similar movies and personal previews, then adds titles in rank order. The catalogue remains usable when inference is unavailable. See [local setup](docs/development_setup.md).
 
 See the [original foundation report](docs/phase1_report.md), [service architecture](docs/fullstack_architecture.md), [database diagram](docs/database_schema.md), [API conventions](docs/api_conventions.md), [catalogue contract](docs/catalog_import.md) and [placement learning notes](docs/phase1_learning_notes.md).
