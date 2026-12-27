@@ -37,6 +37,12 @@ enum EventType {
   WATCHED
   LIKE
   DISLIKE
+  RATING_SET
+  RATING_REMOVED
+  FAVORITED
+  UNFAVORITED
+  LIST_ADD
+  LIST_REMOVE
 }
 
 enum RecommendationMode {
@@ -47,24 +53,28 @@ enum RecommendationMode {
 }
 
 model User {
-  id            String                  @id @default(uuid()) @db.Uuid
-  email         String                  @unique @db.VarChar(320)
-  displayName   String                  @db.VarChar(100)
-  passwordHash  String
-  role          Role                    @default(USER)
-  status        AccountStatus           @default(ACTIVE)
-  emailVerified Boolean                 @default(false)
-  createdAt     DateTime                @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime                @updatedAt @db.Timestamptz(3)
-  ratings       Rating[]
-  reviews       Review[]
-  watchlist     WatchlistItem[]
-  interactions  Interaction[]
-  requests      RecommendationRequest[]
-  favorites     FavoriteMovie[]
-  genres        FavoriteGenre[]
-  languages     PreferredLanguage[]
-  sessions      Session[]
+  id             String                  @id @default(uuid()) @db.Uuid
+  email          String                  @unique @db.VarChar(320)
+  displayName    String                  @db.VarChar(100)
+  passwordHash   String
+  role           Role                    @default(USER)
+  status         AccountStatus           @default(ACTIVE)
+  emailVerified  Boolean                 @default(false)
+  createdAt      DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(3)
+  ratings        Rating[]
+  reviews        Review[]
+  watchlist      WatchlistItem[]
+  interactions   Interaction[]
+  requests       RecommendationRequest[]
+  favorites      FavoriteMovie[]
+  genres         FavoriteGenre[]
+  languages      PreferredLanguage[]
+  sessions       Session[]
+  profile        UserProfile?
+  lists          Watchlist[]
+  historyVersion Int                     @default(0)
+  resets         PasswordReset[]
 }
 
 model CatalogSnapshot {
@@ -151,6 +161,7 @@ model Rating {
 
   @@id([userId, movieId])
   @@index([movieId])
+  @@index([userId, updatedAt(sort: Desc), movieId])
 }
 
 model Review {
@@ -174,8 +185,12 @@ model WatchlistItem {
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   movie   Movie    @relation(fields: [movieId], references: [id], onDelete: Restrict)
 
-  @@id([userId, movieId])
+  listId String    @db.Uuid
+  list   Watchlist @relation(fields: [listId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@id([listId, movieId])
   @@index([userId, addedAt(sort: Desc)])
+  @@index([listId, addedAt(sort: Desc), movieId])
 }
 
 model FavoriteGenre {
@@ -188,12 +203,14 @@ model FavoriteGenre {
 }
 
 model FavoriteMovie {
-  userId  String @db.Uuid
-  movieId Int
-  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  movie   Movie  @relation(fields: [movieId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  userId    String   @db.Uuid
+  movieId   Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Restrict)
 
   @@id([userId, movieId])
+  @@index([userId, createdAt(sort: Desc), movieId])
 }
 
 model PreferredLanguage {
@@ -213,7 +230,10 @@ model Session {
   revokedAt DateTime? @db.Timestamptz(3)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  spent SpentToken[]
+
   @@index([userId, expiresAt])
+  @@index([expiresAt])
 }
 
 model RecommendationRequest {
@@ -255,7 +275,50 @@ model Interaction {
   movie      Movie                  @relation(fields: [movieId], references: [id], onDelete: Restrict)
   request    RecommendationRequest? @relation(fields: [requestId], references: [id], onDelete: Restrict)
 
+  eventKey String? @db.Uuid
+
+  @@unique([userId, eventKey])
   @@index([userId, occurredAt(sort: Desc)])
   @@index([movieId, type, occurredAt])
   @@index([requestId, type])
+}
+
+model Watchlist {
+  id        String          @id @default(uuid()) @db.Uuid
+  userId    String          @db.Uuid
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String          @db.VarChar(80)
+  isPublic  Boolean         @default(false)
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @db.Timestamptz(3)
+  items     WatchlistItem[]
+
+  @@unique([id, userId])
+  @@unique([userId, name])
+}
+
+model UserProfile {
+  userId     String   @id @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio        String   @default("") @db.VarChar(400)
+  trackViews Boolean  @default(false)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model PasswordReset {
+  digest    String   @id
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@index([userId])
+}
+
+model SpentToken {
+  digest    String  @id
+  sessionId String  @db.Uuid
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
 }
