@@ -1,9 +1,14 @@
-FROM node:22-bookworm-slim
+FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && chown -R node:node /app/node_modules
-USER node
+ARG VITE_API_BASE_URL=http://localhost:3000/api/v1
+RUN npm run build
+
+FROM nginx:alpine
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY --from=build /app/dist /srv/cinematch
+USER nginx
 EXPOSE 5173
-CMD ["node","node_modules/vite/bin/vite.js","--host","0.0.0.0","--strictPort"]
+ENTRYPOINT ["nginx","-g","daemon off;"]

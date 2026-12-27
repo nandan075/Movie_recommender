@@ -26,7 +26,7 @@ services:
         condition: service_started
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-cinematch}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-cinematch}
-      NODE_ENV: ${NODE_ENV:-development}
+      NODE_ENV: ${NODE_ENV:-production}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
       LOG_LEVEL: ${LOG_LEVEL:-log}
       ML_SERVICE_URL: http://ml:8000
@@ -56,31 +56,29 @@ services:
       OMP_NUM_THREADS: "4"
       OPENBLAS_NUM_THREADS: "1"
       MKL_NUM_THREADS: "1"
-      ML_PROBE: ${LOAD_MODEL:-false}
       LOG_LEVEL: ${LOG_LEVEL:-log}
     volumes:
       - ${ARTIFACT_DIR:-./artifacts/final}:/models:ro
     ports: ["127.0.0.1:${ML_PORT:-8000}:8000"]
     healthcheck:
-      test: ["CMD","python","-c","import os,urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/'+('ready' if os.environ['ML_PROBE'].lower()=='true' else 'live'),timeout=4)"]
+      test: ["CMD","python","-c","import os,urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/'+('ready' if os.environ['LOAD_MODEL'].lower()=='true' else 'live'),timeout=4)"]
       start_period: 120s
       interval: 10s
       timeout: 5s
       retries: 15
     stop_grace_period: 30s
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:3000/api/v1}
     init: true
     depends_on:
       backend:
         condition: service_healthy
     ports: ["127.0.0.1:5173:5173"]
-    environment:
-      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:3000/api/v1}
-    volumes:
-      - ./frontend/src:/app/src:ro
     healthcheck:
-      test: ["CMD","node","-e","fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1))"]
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1:5173/"]
       interval: 10s
       timeout: 5s
       retries: 10
