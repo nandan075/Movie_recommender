@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { ApiProperty, ApiResponse } from "@nestjs/swagger";
 import {
   ArgumentsHost,
@@ -26,6 +27,13 @@ export const Errors = (...codes: number[]) =>
 class ErrorsFilter implements ExceptionFilter {
   catch(ex: unknown, host: ArgumentsHost) {
     const res = host.switchToHttp().getResponse<Response>();
+    if (ex instanceof Prisma.PrismaClientKnownRequestError) {
+      if (ex.code === "P2002") ex = new HttpException("Conflict", 409);
+      else if (["P2025", "P2003"].includes(ex.code))
+        ex = new HttpException("Resource unavailable", 404);
+      else if (["P1001", "P1017", "P2024"].includes(ex.code))
+        ex = new HttpException("Database unavailable", 503);
+    }
     const statusCode = ex instanceof HttpException ? ex.getStatus() : 500;
     const response = ex instanceof HttpException ? ex.getResponse() : null;
     const detail =

@@ -216,3 +216,47 @@ test("reviews can only be edited and deleted by their authors", async () => {
   await del(path).set(auth(a.jwt)).expect(204);
   expect(JSON.stringify((await get(path + "s")).body)).not.toContain(content);
 });
+test("multiple lists enforce privacy and ownership with idempotent membership", async () => {
+  const a = auth((await register()).jwt),
+    b = auth((await register()).jwt),
+    p = "users/me/watchlists";
+  const first = (await post(p).set(a).send({ name: "Private" }).expect(201))
+    .body;
+  await post(p).set(a).send({ name: "Private" }).expect(409);
+  await post(p).set(a).send({ name: "Other" }).expect(201);
+  const list = p + "/" + first.id,
+    path = list + "/items/0";
+  await get("watchlists/" + first.id).expect(404);
+  await get(list).set(b).expect(404);
+  await put(path).set(b).expect(404);
+  await del(list).set(b).expect(404);
+  await put(path).set(a).expect(204);
+  await put(path).set(a).expect(204);
+  expect((await get(list).set(a)).body.items).toHaveLength(1);
+  await put(list).set(a).send({ name: "New", isPublic: true }).expect(200);
+  await get("watchlists/" + first.id).expect(200);
+  await del(path).set(a).expect(204);
+  await del(list).set(a).expect(204);
+});
+test("favorite duplicates produce one event, one membership and one history change", async () => {
+  const a = await register(),
+    h = auth(a.jwt),
+    p = "users/me/favorites";
+  await Promise.all([
+    put(p + "/1")
+      .set(h)
+      .expect(204),
+    put(p + "/1")
+      .set(h)
+      .expect(204),
+  ]);
+  expect((await get(p).set(h)).body).toHaveLength(1);
+  expect(
+    await db.interaction.count({
+      where: { user: { email: a.email }, type: "FAVORITED" },
+    }),
+  ).toBe(1);
+  await del(p + "/1")
+    .set(h)
+    .expect(204);
+});
