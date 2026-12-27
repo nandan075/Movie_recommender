@@ -84,6 +84,12 @@ try {
       .value;
   const wait = (expr) => waitFor(() => js(expr), expr);
   await send("Network.enable");
+  await send("Page.enable");
+  // Make the initial loading state observable even on loopback.
+  const latency = (ms) => send("Network.emulateNetworkConditions", {
+    offline: false, latency: ms, downloadThroughput: -1, uploadThroughput: -1,
+  });
+  await latency(200);
   await send("Emulation.setDeviceMetricsOverride", {
     width: 380,
     height: 840,
@@ -93,20 +99,44 @@ try {
   await send("Page.navigate", {
     url: process.env.UI_URL || "http://localhost:5173/",
   });
+  await wait("document.body?.innerText.includes('Loading movies')");
   await wait("document.querySelector('ul .movie-row')?.innerText");
+  await latency(0);
+  const first = await js("document.querySelector('ul .ticket').innerText");
+  const page = (label) =>
+    js(
+      "Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.trim()===" +
+        JSON.stringify(label) +
+        ").click()",
+    );
+  await page("Next");
+  await wait(
+    "document.querySelector('ul .ticket') && document.querySelector('ul .ticket').innerText!==" +
+      JSON.stringify(first),
+  );
+  await page("Previous");
+  await wait(
+    "document.querySelector('ul .ticket')?.innerText===" + JSON.stringify(first),
+  );
   const title = await js(
     "document.querySelector('ul .movie-row .font-semibold').innerText",
   );
-  await js(
-    "(()=>{const box=document.querySelector('input[type=search]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(box," +
-      JSON.stringify(title.slice(0, 30)) +
-      ");box.dispatchEvent(new Event('input',{bubbles:true}));})()",
-  );
-  await js("document.querySelector('form').requestSubmit()");
-  await waitFor(
-    () => calls.some((c) => c.url.includes("&q=") && c.status === 200),
-    "title search",
-  );
+  async function search(term) {
+    const start = calls.length;
+    await js(
+      "(()=>{const box=document.querySelector('input[type=search]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(box," +
+        JSON.stringify(term) +
+        ");box.dispatchEvent(new Event('input',{bubbles:true}));})()",
+    );
+    await js("document.querySelector('form').requestSubmit()");
+    await waitFor(
+      () => calls.slice(start).some((c) => c.url.includes("&q=") && c.status === 200),
+      "title search",
+    );
+  }
+  await search("cinematch-missing-" + crypto.randomUUID());
+  await wait("document.body.innerText.includes('No movies match this title')");
+  await search(title.slice(0, 30));
   await wait("document.querySelector('ul .movie-row')?.innerText");
   await js("document.querySelector('ul .movie-row').click()");
   await wait("document.querySelector('section[aria-label] h2')?.textContent");
@@ -130,6 +160,13 @@ try {
         ? "document.querySelector('[role=alert]')?.textContent.includes('Recommendations unavailable')"
         : "document.querySelector('ol .movie-row')?.innerText",
     );
+    if (!unavailable) {
+      const ranks = await js(
+        "Array.from(document.querySelectorAll('ol .ticket'), t=>t.innerText)",
+      );
+      if (!ranks.length || ranks.some((r, i) => r !== "#" + (i + 1)))
+        throw Error("Unexpected display order");
+    }
   }
   if (await js("document.documentElement.scrollWidth>innerWidth"))
     throw Error("Mobile overflow");

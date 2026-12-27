@@ -130,7 +130,8 @@ def replay(root, validation, info, dest):
 
     approved(dest)
     with (
-        tempfile.TemporaryDirectory(dir=dest.parent) as tmp,
+        # The deployment mount and its parent can be read-only to the service user.
+        tempfile.TemporaryDirectory() as tmp,
         zipfile.ZipFile(validation) as z,
         threadpool_limits(limits=4),
     ):
@@ -156,11 +157,15 @@ def replay(root, validation, info, dest):
                 or not reference.index.is_unique
             ):
                 raise ValueError("Reference cohort mismatch")
+            if {q.key for q in cohort} != set(reference.index):
+                raise ValueError("Historical query keys differ")
             for q in cohort:
                 item = reference.loc[q.key]
                 r = e.movie(q, "rollback") if mode == "movie" else e.personal(q, 0)
                 if (
-                    not np.array_equal(item.recommended, r.ids)
+                    not np.isfinite(r.scores).all()
+                    or not np.isfinite(item.scores).all()
+                    or not np.array_equal(item.recommended, r.ids)
                     or not np.allclose(r.scores, item.scores, rtol=1e-5, atol=1e-6)
                     or abs(metrics_at(r.ids, q.relevant, 10)[2] - item.ndcg10) > 1e-10
                     or abs(
