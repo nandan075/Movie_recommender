@@ -43,7 +43,9 @@ for app in ("backend", "frontend"):
     if app == "backend":
         run(app, npm, "run", "generate")
         run(app, npm, "run", "migrate")
-        pytest_suite(".", "scripts/test_database.py", "scripts/test_acceptance.py")
+        pytest_suite(
+            ".", "scripts/test_database.py", "scripts/test_acceptance.py", "scripts/test_upgrade.py"
+        )
     for script in ("lint", "typecheck", "build", "test"):
         run(app, npm, "run", script)
 run(".", sys.executable, "-m", "ruff", "check", "scripts", "ml-service")

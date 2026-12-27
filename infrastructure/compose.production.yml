@@ -1,0 +1,12 @@
+# Supply approved HTTPS origins and a private, verified read-only release mount.
+services:
+  backend:
+    environment:
+      NODE_ENV: production
+      COOKIE_SECURE: "true"
+  db:
+    ports: !reset []
+  ml:
+    environment:
+      APP_ENV: production
+    ports: !reset []

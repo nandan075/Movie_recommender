@@ -19,6 +19,7 @@ const schema = z.object({
         z.url({ protocol: /^https?$/ }).refine((v) => new URL(v).origin === v),
       ),
     ),
+  TRUSTED_PROXY: z.string().default(""),
   JWT_SECRET: z.string().min(48),
   ACCESS_SECONDS: z.coerce.number().int().min(30).max(900).default(600),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),

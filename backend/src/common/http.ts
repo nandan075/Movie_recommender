@@ -55,6 +55,13 @@ class ErrorsFilter implements ExceptionFilter {
 }
 export function configure(app: INestApplication) {
   const env = app.get(ConfigService);
+  const proxies = env
+    .getOrThrow<string>("TRUSTED_PROXY")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (proxies.length)
+    app.getHttpAdapter().getInstance().set("trust proxy", proxies);
   app.setGlobalPrefix("api/v1");
   app.use(helmet());
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -91,13 +98,11 @@ export function configure(app: INestApplication) {
   app.use((req: Request, res: Response, next: NextFunction) => {
     const origin = req.headers.origin;
     const reject = (statusCode: number, message: string) =>
-      res
-        .status(statusCode)
-        .json({
-          statusCode,
-          message,
-          requestId: res.getHeader("x-request-id"),
-        });
+      res.status(statusCode).json({
+        statusCode,
+        message,
+        requestId: res.getHeader("x-request-id"),
+      });
     if (
       origin &&
       !env.getOrThrow<string[]>("ALLOWED_ORIGINS").includes(origin)
