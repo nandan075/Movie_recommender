@@ -5,11 +5,11 @@ import hashlib
 import io
 import json
 import os
-from pathlib import Path
 import shutil
 import sys
 import types
 import zipfile
+from pathlib import Path
 
 import nbformat
 import numpy as np
@@ -44,7 +44,7 @@ def test_notebooks_are_current_and_all_code_compiles():
                     compile(source, name, "exec")
                     assert source.strip() == (ROOT / (name.replace(".", "/") + ".py")).read_text(
                         encoding="utf-8").strip()
-    assert len(list(original.glob("*.ipynb"))) == 8
+    assert len(list(original.glob("*.ipynb"))) == 9
 
 
 class FixtureEncoder:
@@ -173,7 +173,7 @@ def test_union_temporal_integrity_and_tags(smoke):
     assert all(report["languages"][lang] for lang in ("te", "hi", "ta", "ml", "kn", "bn", "mr"))
     assert catalogue.original_title.eq("తెలుగు సినిమా").any()
     chunks = [pd.read_parquet(prep / f"{name}.parquet") for name in SPLITS]
-    for earlier, later in zip(chunks, chunks[1:]):
+    for earlier, later in zip(chunks[:-1], chunks[1:], strict=True):
         assert earlier.timestamp.max() < later.timestamp.min()
     all_ratings = pd.concat(chunks)
     assert not all_ratings.duplicated(["user_id", "movie_id"]).any()
@@ -311,8 +311,8 @@ def test_notebook07_archive_equivalence_and_replay(smoke):
 
 
 def test_notebook07_request_boundaries(smoke):
-    from src.evaluation.run07 import checked_inputs, build_contexts
     from src.evaluation.benchmark07 import request
+    from src.evaluation.run07 import build_contexts, checked_inputs
 
     config = read_json(smoke / "07_ranking_optimization" / "manifest.json")["config"]
     stages, _ = checked_inputs(config, smoke)
@@ -331,7 +331,7 @@ def test_notebook07_request_boundaries(smoke):
 
 
 def test_notebook07_grouping_and_cold_simulation():
-    from src.ranking.features07 import Group, INDEX, NAMES
+    from src.ranking.features07 import INDEX, NAMES, Group
     from src.ranking.training07 import SAMPLERS, grouped
 
     assert len(set(NAMES)) == len(NAMES)
@@ -605,7 +605,7 @@ def test_missing_corrupt_and_schema_mismatch(release, tmp_path):
 
 
 def test_sidecar_ingestion(release, tmp_path):
-    from src.inference.ingestion import build_sidecar, SemanticSnapshot
+    from src.inference.ingestion import SemanticSnapshot, build_sidecar
     engine, _ = release
     old = engine.base.catalogue.key.iloc[0]
     rows = [dict(key=old, title="Known"), dict(key="tmdb:99000001", title="New film", genres=["Drama"])]
@@ -636,3 +636,65 @@ def test_assembled_engine_replays_frozen_choices(smoke, release):
     checks = read_json(folder / "functional.json")
     assert checks["rollback"]["valid"]
     assert all(any(row["cross_retrieved"] for row in checks["rollback"][key]) for key in ("tmdb_only", "ml_only"))
+
+
+def test_notebook09_archive_replay_and_resume(smoke, tmp_path):
+    from src.artifacts import sha256
+    from src.evaluation.run07 import verify_archive
+    from src.inference.artifacts import validated_stage
+    from src.inference.cold09 import BASE, STAGE
+
+    folder = smoke / STAGE
+    archive = smoke / (STAGE + ".zip")
+    info = validated_stage(folder, STAGE)
+    verify_archive(archive, info)
+    assert info["smoke"] and all(p["name"] == BASE for p in info["selection"].values())
+    assert info["selection_sha256"] == sha256(folder / "selected_policy.json")
+    assert not list(folder.glob("*.txt"))
+    for split in read_json(folder / "baseline_metrics.json")["replay"].values():
+        for row in split.values():
+            assert row["identical_top10"] == row["queries"] > 0
+            assert row["max_error_ndcg10"] == row["max_error_candidate_recall"] == 0
+    rows = pd.read_parquet(folder / "experiment_results.parquet")
+    assert (rows.short_cold_hits <= rows.pool_cold_hits).all()
+    assert (rows.top10_cold_hits <= rows.short_cold_hits).all()
+    assert set(rows[rows.split == "test"].policy) == {BASE}
+    assert {"protected", "calibrated", "learned", "fast_learned"} <= set(rows.policy)
+    checks = read_json(folder / "functional.json")
+    assert all(v["valid"] for k, v in checks.items() if k != "onboarding")
+    before = sha256(archive)
+    run_notebook(STAGE + ".ipynb", smoke.parent / "inputs", smoke, None)
+    assert before == sha256(archive)
+    broken = tmp_path / "broken"
+    shutil.copytree(folder, broken)
+    (broken / "selected_policy.json").write_text("{}")
+    with pytest.raises(ValueError, match="corrupt"):
+        validated_stage(broken, STAGE)
+
+
+def test_notebook09_opt_in_and_safe_rollback(smoke, release, monkeypatch):
+    from src.artifacts import sha256
+    from src.inference import cold09
+
+    base, root = release
+    engine = cold09.ReviewedEngine.from_artifacts(root, allow_smoke=True)
+    folder = smoke / cold09.STAGE
+    with pytest.raises(ValueError, match="digest"):
+        engine.enable_reviewed(folder, "wrong")
+    with pytest.raises(ValueError, match="Full matching"):
+        engine.enable_reviewed(folder, sha256(folder / "manifest.json"))
+    reference = base.recommend_similar(0)
+    assert engine.recommend_similar(0) == reference
+    engine.enabled = {"movie": (cold09.experiments("movie")[2], None)}
+    assert engine.recommend_similar(0) == engine.recommend_similar(0)
+    engine.rollback()
+    assert engine.recommend_similar(0) == reference
+
+    def faulty(*args, **kwargs):
+        raise ValueError("fault injection")
+
+    engine.enabled = {"movie": (cold09.experiments("movie")[2], None)}
+    monkeypatch.setattr(cold09, "run_policy", faulty)
+    with pytest.warns(RuntimeWarning, match="Restoring"):
+        assert engine.recommend_similar(0) == reference
+    assert not engine.enabled

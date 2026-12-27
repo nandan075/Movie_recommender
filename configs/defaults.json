@@ -163,7 +163,13 @@
     "movie_tolerance": 0.001,
     "sparse_limits": [0, 1, 2]
   },
+  "09_cold_start_optimization": {
+    "reference_manifest_sha256": "a062e5f2190712c2395de3151cdc3f3d6e81d5679f1fd121c36dfc0fca27e1ad",
+    "train_queries": 600, "rounds": 45, "bootstrap_draws": 1000,
+    "functional_queries": 5, "target_ms": 30, "smoke_queries": 24
+  },
   "smoke_overrides": {
+    "09_cold_start_optimization": {"train_queries": 30, "rounds": 6, "bootstrap_draws": 60, "functional_queries": 2},
     "08_final_models": {"validation_queries": 24, "smoke_queries": 50, "functional_queries": 2, "bootstrap_draws": 60},
     "07_ranking_optimization": {"train_queries": 48, "validation_queries": 32, "diagnostic_queries": 8,
       "diagnostic_budgets": [10, 50], "equivalence_queries": 5, "negative_caps": [6, 14],
