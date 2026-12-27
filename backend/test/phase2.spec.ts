@@ -186,3 +186,33 @@ test("catalogue combines bounded filters with stable sorts and literal suggestio
   await get("movies/suggestions?q=ab").expect(400);
   await get("movies/suggestions?q=Movie").expect(200);
 });
+const put = (path: string) => api().put("/api/v1/" + path);
+const del = (path: string) => api().delete("/api/v1/" + path);
+test("ratings are atomic, use half stars and remain separate from the catalogue", async () => {
+  const a = await register(),
+    h = auth(a.jwt);
+  const rate = (value: number) => put("movies/1/rating").set(h).send({ value });
+  await rate(4.2).expect(400);
+  await Promise.all([rate(4).expect(204), rate(4).expect(204)]);
+  const u = await db.user.findUniqueOrThrow({ where: { email: a.email } });
+  expect(u.historyVersion).toBe(1);
+  await rate(4.5).expect(204);
+  const result = await get("users/me/ratings").set(h).expect(200);
+  expect(result.body).toHaveLength(1);
+  expect(+result.body[0].value).toBe(4.5);
+  expect((await get("movies/1/ratings")).body.count).toBeGreaterThan(0);
+  await del("movies/1/rating").set(h).expect(204);
+  await put("movies/2147483647/rating").set(h).send({ value: 1 }).expect(404);
+});
+test("reviews can only be edited and deleted by their authors", async () => {
+  const a = await register(),
+    b = await register(),
+    path = "movies/2/review";
+  const content = randomUUID();
+  await put(path).set(auth(a.jwt)).send({ content: "first" }).expect(204);
+  await put(path).set(auth(a.jwt)).send({ content }).expect(204);
+  await del(path).set(auth(b.jwt)).expect(204);
+  expect((await get(path + "s")).body[0].content).toBe(content);
+  await del(path).set(auth(a.jwt)).expect(204);
+  expect(JSON.stringify((await get(path + "s")).body)).not.toContain(content);
+});
