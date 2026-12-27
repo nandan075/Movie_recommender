@@ -1,4 +1,6 @@
 import { Cache } from "../src/cache/cache.module";
+import { Maintenance } from "../src/jobs/jobs.module";
+import { Queue } from "bullmq";
 import { Test } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
@@ -386,3 +388,47 @@ test("auth request budget is enforced", async () => {
   jest.spyOn(app.get(Cache).redis, "eval").mockResolvedValueOnce(201);
   await post("auth/register").send(creds()).expect(429);
 });
+test("only admins can inspect or schedule maintenance", async () => {
+  const a = await register();
+  await get("admin/jobs").expect(401);
+  await get("admin/jobs").set(auth(a.jwt)).expect(403);
+  await db.user.update({ where: { email: a.email }, data: { role: "ADMIN" } });
+  await get("admin/jobs").set(auth(a.jwt)).expect(200);
+  await post("admin/jobs/cleanup").set(auth(a.jwt)).expect(201);
+});
+test("worker deduplicates, backs off and recovers a failed maintenance job", async () => {
+  const service = app.get(Maintenance);
+  const key = randomUUID();
+  const queue = new Queue("cinematch-maintenance", {
+    connection: { url: process.env.REDIS_URL! },
+  });
+  const wait = async (state: string) => {
+    for (let i = 0; i < 120; i++) {
+      const job = await queue.getJob("cleanup-" + key);
+      if (job && (await job.getState()) === state) return job;
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    throw Error("did not enter " + state);
+  };
+  const original = service.clean.bind(service);
+  const spy = jest.spyOn(service, "clean").mockImplementation(async (job) => {
+    if (job.id === "cleanup-" + key) throw new Error("fixture failure");
+    return original(job);
+  });
+  try {
+    const [a, b] = await Promise.all([
+      service.enqueue(key),
+      service.enqueue(key),
+    ]);
+    expect(a.id).toBe(b.id);
+    expect((await wait("failed")).attemptsMade).toBe(3);
+    expect((await service.inspect()).failed.some((j) => j.id === a.id)).toBe(
+      true,
+    );
+    spy.mockRestore();
+    await service.retry(a.id!);
+    await wait("completed");
+  } finally {
+    await queue.close();
+  }
+}, 25000);

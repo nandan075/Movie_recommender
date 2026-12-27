@@ -1,6 +1,7 @@
 import { UsersModule } from "./users/users.module";
 import { ActivityModule } from "./activity/activity.module";
 import { CacheModule } from "./cache/cache.module";
+import { QueueModule } from "./jobs/jobs.module";
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { validate } from "./config/environment";
@@ -19,6 +20,7 @@ import { RecommendationsModule } from "./recommendations/recommendations.module"
     UsersModule,
     ActivityModule,
     CacheModule,
+    QueueModule,
     HealthModule,
     MoviesModule,
     RecommendationsModule,
