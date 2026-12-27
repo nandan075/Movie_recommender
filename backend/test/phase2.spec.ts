@@ -284,3 +284,45 @@ test("views and clicks require opt-in and a unique idempotency key", async () =>
     .send({ ...payload, type: "RATING_SET" })
     .expect(400);
 });
+test("registered ranking uses explicit ordered history or onboarding without a synthetic user ID", async () => {
+  const h = auth((await register()).jwt);
+  const s = await db.catalogSnapshot.findUniqueOrThrow({ where: { id: 1 } });
+  const f = jest
+    .spyOn(global, "fetch")
+    .mockImplementation(async () =>
+      Response.json({
+        items: [],
+        version: "cinematch-08-ecc3331475380f9d",
+        catalogue_sha256: s.catalogueSha256,
+        preprocessing_sha256: s.preprocessingSha256,
+      }),
+    );
+  const predict = async () => {
+    await post("recommendations/me").set(h).send({ limit: 3 }).expect(200);
+    return JSON.parse(String(f.mock.calls.at(-1)![1]?.body));
+  };
+  await post("recommendations/me").send({}).expect(401);
+  await put("users/me/preferences")
+    .set(h)
+    .send({ languages: ["en"], genres: [] })
+    .expect(200);
+  await put("users/me/favorites/0").set(h).expect(204);
+  expect(await predict()).toEqual({
+    limit: 3,
+    history: [],
+    favorites: [0],
+    languages: ["en"],
+    genres: [],
+  });
+  for (let i = 0; i < 8; i++) {
+    await put("movies/" + i + "/rating")
+      .set(h)
+      .send({ value: 4.5 })
+      .expect(204);
+    if (i === 0) expect((await predict()).history).toHaveLength(1);
+  }
+  const req = await predict();
+  expect(Object.keys(req).sort()).toEqual(["history", "limit"]);
+  expect(req.history).toHaveLength(8);
+  expect(req.history[0]).toMatchObject({ movie_id: 0, rating: 4.5 });
+});
