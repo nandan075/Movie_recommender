@@ -1,3 +1,4 @@
+import { Cache } from "../src/cache/cache.module";
 import { Test } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
@@ -287,16 +288,14 @@ test("views and clicks require opt-in and a unique idempotency key", async () =>
 test("registered ranking uses explicit ordered history or onboarding without a synthetic user ID", async () => {
   const h = auth((await register()).jwt);
   const s = await db.catalogSnapshot.findUniqueOrThrow({ where: { id: 1 } });
-  const f = jest
-    .spyOn(global, "fetch")
-    .mockImplementation(async () =>
-      Response.json({
-        items: [],
-        version: "cinematch-08-ecc3331475380f9d",
-        catalogue_sha256: s.catalogueSha256,
-        preprocessing_sha256: s.preprocessingSha256,
-      }),
-    );
+  const f = jest.spyOn(global, "fetch").mockImplementation(async () =>
+    Response.json({
+      items: [],
+      version: "cinematch-08-ecc3331475380f9d",
+      catalogue_sha256: s.catalogueSha256,
+      preprocessing_sha256: s.preprocessingSha256,
+    }),
+  );
   const predict = async () => {
     await post("recommendations/me").set(h).send({ limit: 3 }).expect(200);
     return JSON.parse(String(f.mock.calls.at(-1)![1]?.body));
@@ -325,4 +324,65 @@ test("registered ranking uses explicit ordered history or onboarding without a s
   expect(Object.keys(req).sort()).toEqual(["history", "limit"]);
   expect(req.history).toHaveLength(8);
   expect(req.history[0]).toMatchObject({ movie_id: 0, rating: 4.5 });
+});
+test("same key coalesces callers, hits, expires and reloads", async () => {
+  const cache = app.get(Cache),
+    key = randomUUID(),
+    load = jest.fn(async () => {
+      await new Promise((r) => setTimeout(r, 35));
+      return { ok: true };
+    });
+  const read = () =>
+    cache.remember(
+      "probe",
+      key,
+      1,
+      { setHeader: jest.fn() } as unknown as import("express").Response,
+      load,
+    );
+  await Promise.all([read(), read(), read()]);
+  await read();
+  expect(load).toHaveBeenCalledTimes(1);
+  await new Promise((r) => setTimeout(r, 1100));
+  await read();
+  expect(load).toHaveBeenCalledTimes(2);
+});
+test("cache is scoped to the user and invalidated by transactional mutations", async () => {
+  const h = auth((await register()).jwt),
+    b = auth((await register()).jwt);
+  const s = await db.catalogSnapshot.findUniqueOrThrow({ where: { id: 1 } });
+  const f = jest.spyOn(global, "fetch").mockImplementation(async () =>
+    Response.json({
+      items: [],
+      version: "cinematch-08-ecc3331475380f9d",
+      catalogue_sha256: s.catalogueSha256,
+      preprocessing_sha256: s.preprocessingSha256,
+    }),
+  );
+  const read = (user = h) =>
+    post("recommendations/me").set(user).send({ limit: 5 }).expect(200);
+  await read().expect("x-cache", "MISS");
+  await read().expect("x-cache", "HIT");
+  await read(b).expect("x-cache", "MISS");
+  await put("movies/1/rating").set(h).send({ value: 2 }).expect(204);
+  await read().expect("x-cache", "MISS");
+  await put("users/me/favorites/1").set(h).expect(204);
+  await read().expect("x-cache", "MISS");
+  await put("users/me/preferences")
+    .set(h)
+    .send({ languages: ["hi"], genres: [] })
+    .expect(200);
+  await read().expect("x-cache", "MISS");
+  expect(f).toHaveBeenCalledTimes(5);
+});
+test("Redis outage fails closed for auth and allows uncached browsing", async () => {
+  const redis = app.get(Cache).redis;
+  jest.spyOn(redis, "eval").mockRejectedValue(new Error("offline"));
+  jest.spyOn(redis, "get").mockRejectedValue(new Error("offline"));
+  await post("auth/login").send({}).expect(503);
+  await get("movies/1").expect(200);
+});
+test("auth request budget is enforced", async () => {
+  jest.spyOn(app.get(Cache).redis, "eval").mockResolvedValueOnce(201);
+  await post("auth/register").send(creds()).expect(429);
 });

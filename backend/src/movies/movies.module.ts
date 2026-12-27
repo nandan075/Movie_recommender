@@ -1,5 +1,6 @@
 import {
   Controller,
+  Res,
   BadRequestException,
   Get,
   Module,
@@ -26,6 +27,8 @@ import {
   ApiPropertyOptional,
 } from "@nestjs/swagger";
 import { Database, DatabaseModule } from "../database/database.module";
+import type { Response } from "express";
+import { Cache } from "../cache/cache.module";
 import { Errors } from "../common/http";
 const Integer = () =>
   Transform(({ value }) =>
@@ -184,12 +187,20 @@ export class MoviesService {
 }
 @Controller("movies")
 class MoviesController {
-  constructor(private readonly movies: MoviesService) {}
+  constructor(
+    private readonly movies: MoviesService,
+    private cache: Cache,
+  ) {}
   @Get()
   @ApiOkResponse({ type: Page })
   @Errors(400, 500)
-  list(@Query() pagination: Pagination) {
-    return this.movies.list(pagination);
+  list(
+    @Query() pagination: Pagination,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.cache.remember("browse", pagination, 60, res, () =>
+      this.movies.list(pagination),
+    );
   }
   @Get("suggestions") suggestions(@Query() query: Pagination) {
     return this.movies.suggestions(query.q);
@@ -202,8 +213,10 @@ class MoviesController {
   })
   @ApiOkResponse({ type: MovieView })
   @Errors(400, 404, 500)
-  one(@Param() params: Identity) {
-    return this.movies.one(params.id);
+  one(@Param() params: Identity, @Res({ passthrough: true }) res: Response) {
+    return this.cache.remember("movie", params.id, 300, res, () =>
+      this.movies.one(params.id),
+    );
   }
 }
 @Module({

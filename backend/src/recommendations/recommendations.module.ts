@@ -33,6 +33,7 @@ import {
 import type { Response } from "express";
 import { z } from "zod";
 import { Actor, Principal, Protected } from "../auth/access";
+import { Cache } from "../cache/cache.module";
 import { Errors } from "../common/http";
 import { Database, DatabaseModule } from "../database/database.module";
 import { MovieView, select } from "../movies/movies.module";
@@ -213,13 +214,11 @@ export class Recommendations {
         languages: { select: { language: true } },
       },
     });
-    const history = u.ratings
-      .reverse()
-      .map((r) => ({
-        canonicalId: r.movie.canonicalId,
-        rating: r.value.toNumber(),
-        timestamp: Math.floor(r.updatedAt.getTime() / 1000),
-      }));
+    const history = u.ratings.reverse().map((r) => ({
+      canonicalId: r.movie.canonicalId,
+      rating: r.value.toNumber(),
+      timestamp: Math.floor(r.updatedAt.getTime() / 1000),
+    }));
     const preferences = history.length
       ? undefined
       : {
@@ -328,24 +327,59 @@ export class Recommendations {
 }
 @Controller("recommendations")
 class RecommendationController {
-  constructor(private readonly recommendations: Recommendations) {}
+  constructor(
+    private readonly recommendations: Recommendations,
+    private cache: Cache,
+    private db: Database,
+  ) {}
+  private async cached(
+    mode: string,
+    params: unknown,
+    res: Response,
+    loader: () => Promise<Results>,
+  ) {
+    const snapshot = await this.db.catalogSnapshot.findUnique({
+      where: { id: 1 },
+    });
+    if (!snapshot?.verifiedRows)
+      throw new ServiceUnavailableException("Catalogue import pending");
+    return this.cache.remember(
+      mode,
+      [RELEASE, snapshot.catalogueSha256, snapshot.preprocessingSha256, params],
+      120,
+      res,
+      loader,
+      (v) => v.version === RELEASE,
+    );
+  }
   @Post("me")
   @Protected()
   @HttpCode(200)
   @ApiOkResponse({ type: Results })
-  me(
+  async me(
     @Actor() a: Principal,
     @Body() input: Limit,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.recommendations.registered(a.id, input.limit, res);
+    const { historyVersion } = await this.db.user.findUniqueOrThrow({
+      where: { id: a.id },
+      select: { historyVersion: true },
+    });
+    return this.cached(
+      "personal",
+      [a.id, historyVersion, input.limit],
+      res,
+      () => this.recommendations.registered(a.id, input.limit, res),
+    );
   }
   @Post("similar")
   @HttpCode(200)
   @ApiOkResponse({ type: Results })
   @Errors(400, 404, 502, 503, 504)
   similar(@Body() input: Similar, @Res({ passthrough: true }) res: Response) {
-    return this.recommendations.run(input, res);
+    return this.cached("similar", input, res, () =>
+      this.recommendations.run(input, res),
+    );
   }
   @Post("personal")
   @HttpCode(200)
