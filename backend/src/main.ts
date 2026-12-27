@@ -6,7 +6,10 @@ import { AppModule } from "./app.module";
 import { configure } from "./common/http";
 async function main() {
   const logger = new ConsoleLogger({ json: true });
-  const app = await NestFactory.create(AppModule, { logger });
+  const app = await NestFactory.create(AppModule, {
+    logger,
+    bodyParser: false,
+  });
   const env = app.get(ConfigService);
   const levels: LogLevel[] = ["error", "warn", "log", "debug"];
   logger.setLogLevels(

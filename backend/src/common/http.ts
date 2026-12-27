@@ -1,3 +1,5 @@
+import helmet from "helmet";
+import { json } from "express";
 import { Prisma } from "@prisma/client";
 import { ApiProperty, ApiResponse } from "@nestjs/swagger";
 import {
@@ -54,6 +56,7 @@ class ErrorsFilter implements ExceptionFilter {
 export function configure(app: INestApplication) {
   const env = app.get(ConfigService);
   app.setGlobalPrefix("api/v1");
+  app.use(helmet());
   app.use((req: Request, res: Response, next: NextFunction) => {
     const incoming = req.header("x-request-id");
     const requestId =
@@ -65,7 +68,7 @@ export function configure(app: INestApplication) {
         {
           requestId,
           method: req.method,
-          path: req.path,
+          path: req.route?.path ?? "unmatched",
           status: res.statusCode,
           durationMs: Date.now() - start,
         },
@@ -76,7 +79,50 @@ export function configure(app: INestApplication) {
   });
   app.enableCors({
     origin: env.getOrThrow<string[]>("ALLOWED_ORIGINS"),
-    exposedHeaders: ["x-request-id"],
+    credentials: true,
+    allowedHeaders: [
+      "Authorization",
+      "Content-Type",
+      "X-CineMatch",
+      "X-Request-ID",
+    ],
+    exposedHeaders: ["x-request-id", "x-cache", "server-timing"],
+  });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    const reject = (statusCode: number, message: string) =>
+      res
+        .status(statusCode)
+        .json({
+          statusCode,
+          message,
+          requestId: res.getHeader("x-request-id"),
+        });
+    if (
+      origin &&
+      !env.getOrThrow<string[]>("ALLOWED_ORIGINS").includes(origin)
+    ) {
+      reject(403, "Origin not allowed");
+      return;
+    }
+    if (
+      req.is("application/x-www-form-urlencoded") ||
+      req.is("multipart/form-data")
+    ) {
+      reject(415, "Use JSON");
+      return;
+    }
+    json({ limit: "64kb", inflate: false })(
+      req,
+      res,
+      (error?: { status?: number }) => {
+        if (error) {
+          reject(error.status === 413 ? 413 : 400, "Invalid or oversized JSON");
+          return;
+        }
+        next();
+      },
+    );
   });
   app.useGlobalPipes(
     new ValidationPipe({
@@ -90,6 +136,7 @@ export function configure(app: INestApplication) {
     const spec = new DocumentBuilder()
       .setTitle("CineMatch")
       .setVersion("1")
+      .addBearerAuth()
       .build();
     SwaggerModule.setup("docs", app, SwaggerModule.createDocument(app, spec));
   }

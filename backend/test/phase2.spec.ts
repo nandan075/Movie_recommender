@@ -432,3 +432,25 @@ test("worker deduplicates, backs off and recovers a failed maintenance job", asy
     await queue.close();
   }
 }, 25000);
+test("security headers, CORS, body limits and redacted errors", async () => {
+  const r = await get("movies").set("Origin", origin).expect(200);
+  expect(r.headers["x-content-type-options"]).toBe("nosniff");
+  expect(r.headers["access-control-allow-credentials"]).toBe("true");
+  await post("auth/login")
+    .set("Origin", "https://evil.invalid")
+    .send({})
+    .expect(403);
+  const secret = randomUUID();
+  const res = await post("auth/register")
+    .send({ password: secret.repeat(2000) })
+    .expect(413);
+  expect(JSON.stringify(res.body)).not.toContain(secret);
+});
+test("metrics need a live admin session and expose counts only", async () => {
+  const a = await register();
+  await get("admin/metrics").set(auth(a.jwt)).expect(403);
+  await db.user.update({ where: { email: a.email }, data: { role: "ADMIN" } });
+  const r = await get("admin/metrics").set(auth(a.jwt)).expect(200);
+  expect(r.body.database.queries).toBeGreaterThan(0);
+  expect(JSON.stringify(r.body)).not.toContain(a.email);
+});
