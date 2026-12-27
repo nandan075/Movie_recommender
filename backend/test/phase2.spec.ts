@@ -260,3 +260,27 @@ test("favorite duplicates produce one event, one membership and one history chan
     .set(h)
     .expect(204);
 });
+test("views and clicks require opt-in and a unique idempotency key", async () => {
+  const a = await register(),
+    h = auth(a.jwt),
+    payload = { eventKey: randomUUID(), type: "VIEW", canonicalId: 0 };
+  const track = () => post("interactions").set(h).send(payload);
+  await track().expect(200, { recorded: false });
+  await put("users/me")
+    .set(h)
+    .send({ displayName: "Me", bio: "", trackViews: true })
+    .expect(200);
+  await track().expect(200, { recorded: true });
+  await track().expect(200, { recorded: true });
+  expect(
+    await db.interaction.count({ where: { eventKey: payload.eventKey } }),
+  ).toBe(1);
+  await post("interactions")
+    .set(h)
+    .send({ ...payload, type: "CLICK" })
+    .expect(409);
+  await post("interactions")
+    .set(h)
+    .send({ ...payload, type: "RATING_SET" })
+    .expect(400);
+});
