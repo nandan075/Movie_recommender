@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  Browser[React and Vite] -->|HTTP JSON| API[NestJS modular monolith]
+  Browser[React production bundle] -->|HTTP JSON| API[NestJS modular monolith]
   API -->|Prisma pool| DB[(PostgreSQL)]
   Import[Python catalogue importer] -->|psycopg transactions| DB
   Snapshot[Notebook 01 Parquet] --> Import
@@ -10,7 +10,7 @@ flowchart LR
   ML -. optional startup load .-> Files[Read-only model bundle]
 ```
 
-The browser contacts NestJS. NestJS owns public application contracts, input validation, errors and transactions. Keeping application features in one deployable process allows foreign keys and local transactions to protect relationships between users, content and events. Modules provide boundaries without adding a separate network dependency for every table. The database module provides a single Prisma client. The health controller and movie service share that pool.
+Nginx serves the compiled React bundle on port 5173. Vite runs during image build and native development. The browser contacts NestJS. NestJS owns public application contracts, input validation, errors and transactions. Keeping application features in one deployable process allows foreign keys and local transactions to protect relationships between users, content and events. Modules provide boundaries without adding a separate network dependency for every table. The database module provides a single Prisma client. The health controller and movie service share that pool.
 
 FastAPI owns the resident Notebook 08 engine. Only the inference routes need it. NestJS checks catalogue readiness and input availability, translates the application DTO, forwards the request ID, then validates both returned fingerprints against CatalogSnapshot. It fetches the available result rows together and restores the engine's order. Application account UUIDs never identify training users. The personal preview accepts explicit transient history and performs no writes.
 

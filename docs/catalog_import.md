@@ -1,5 +1,7 @@
 # Import a canonical movie catalogue
 
+For an isolated Compose database, use the [container import commands](phase1_docker_verification.md#prepare-once-or-reuse-existing-data). The named volume and native PostgreSQL directory are independent. Check the target database identity before any rerun.
+
 Use the extracted private Notebook 01 output pinned by the reviewed Notebook 08 manifest. Substitute `"$HOME\Downloads\01_preprocessing"` for the source path below if using the default release input directory. Required files are manifest.json, catalogue.parquet, movielens_id_map.parquet, tmdb_id_map.parquet and preprocessing_report.json. The script verifies the completed stage, schema, sizes, SHA-256 hashes, source count and identity. It never reads historical ratings or creates accounts.
 
 From the root after following [setup](development_setup.md), run the importer twice with different report names.

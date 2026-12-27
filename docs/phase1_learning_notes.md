@@ -1,5 +1,14 @@
 # Phase 1 placement notes
 
+## Explaining the production checks
+
+- **Build and runtime isolation.** [The frontend image](../frontend/Dockerfile) compiles TypeScript and React in Node and copies only static assets into an unprivileged Nginx runtime. A browser-visible Vite setting is fixed during the build. A server-side connection URL stays private and can change at container creation.
+- **Readiness and failure isolation.** [Compose](../docker-compose.yml) waits for database health before starting NestJS. A model can take much longer to load. Requiring it before serving the catalogue would turn an inference outage into a browsing outage.
+- **Connection reuse and batching.** A single injected Prisma pool serves each NestJS process. A ranked list requires one metadata lookup and an ID map to restore order. Parallel clients can increase throughput until the serialized engine or another shared resource creates a queue.
+- **Measurement.** [The load driver](../scripts/loadtest.py) checks every timed response against direct predictions and SQL titles. Interpret P95 alongside request rate and errors. More in-flight requests can increase waiting time without increasing completed requests per second.
+- **Memory accounting.** [The sampler](../scripts/resources.py) records Linux cgroup working sets, VM swap traffic and host usage separately. The Windows total already includes the VM. Adding container memory to that total double-counts the same physical RAM. File-backed pages can be evicted. Cumulative swap-in and swap-out deltas reveal paging activity that a single swap occupancy reading misses.
+- **Recovery and correctness.** A successful restart proves little about persistence until the catalogue count and fingerprints are checked. Frozen historical query cohorts test model equivalence. A real browser exercises CORS, request handling, rendering and recovery.
+
 ## Walk through one request
 
 A browser renders the React component in [App.tsx](../frontend/src/App.tsx). Its effect calls [api.ts](../frontend/src/api.ts). The HTTP client asks NestJS for readiness and a small page. The client knows the URL and response shape. PostgreSQL credentials stay on the server. This is the client-server boundary.

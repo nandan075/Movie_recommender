@@ -1,5 +1,7 @@
 # Phase 1 API contract
 
+The production Compose UI serves static files. It sends requests to the browser-visible NestJS base URL configured at image build. Internal Docker hostnames belong only in server-side configuration. FastAPI reports separate load_ms, warmup_ms and total startup_ms in model information after the pinned worker warms both routes. During a model restart, treat refused connections and ML readiness 503 as temporarily unavailable. NestJS catalogue reads can continue if the database is healthy. See [recovery checks](phase1_docker_verification.md#troubleshooting-and-recovery).
+
 The development frontend uses the configured NestJS base URL. Local NestJS Swagger is at [Docs](http://localhost:3000/docs) and the JSON specification is at [/docs-json](http://localhost:3000/docs-json). Swagger is disabled in production mode.
 
 | GET path | Response |

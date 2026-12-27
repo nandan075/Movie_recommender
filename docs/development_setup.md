@@ -1,5 +1,7 @@
 # Running CineMatch Phase 1
 
+For the verified Ubuntu Docker Engine installation on Windows, follow [Docker verification](phase1_docker_verification.md). Compose now serves the production React build through Nginx. Change VITE_API_BASE_URL at build time and rebuild the frontend after source or URL changes. The native Vite workflow below still supports hot reload. To use production NestJS settings, set NODE_ENV=production in the active environment. Swagger is disabled in that mode.
+
 Use the repository root in PowerShell. Install Node 22.13+ in the 22 LTS line, npm 10 or 11, Python 3.13 and Docker Desktop with Compose v2. Alternatively use native PostgreSQL 17. Keep the existing ML environment separate. Linux users can substitute python3.13, .venv/bin/python, npm, cd, cp and export. The Python test runner supports both platforms.
 
 ## Local configuration

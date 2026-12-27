@@ -1,5 +1,7 @@
 # Deployment preparation
 
+See [Docker verification](phase1_docker_verification.md) for the CPU image, read-only mounts and isolated container replay. The offline replay and online API must run sequentially on the 16 GB laptop.
+
 ## Local CPU release
 
 The reviewed export is already available. Keep the Kaggle steps below for provenance. Use the exact original exports in one directory. The [completion report](phase1_completion_report.md#c-model-verification) lists required payloads, versions and unresolved checks. Extract 01 for import. Preserve manifest bytes. A stage folder takes precedence over its ZIP. Avoid duplicate nested folders.
