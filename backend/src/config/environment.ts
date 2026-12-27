@@ -19,7 +19,27 @@ const schema = z.object({
         z.url({ protocol: /^https?$/ }).refine((v) => new URL(v).origin === v),
       ),
     ),
+  JWT_SECRET: z.string().min(48),
+  ACCESS_SECONDS: z.coerce.number().int().min(30).max(900).default(600),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  WORKER_ENABLED: z.enum(["true", "false"]).default("true"),
+  JOB_CONCURRENCY: z.coerce.number().int().min(1).max(3).default(1),
+  COOKIE_SECURE: z.enum(["true", "false"]).default("true"),
+  DEV_MAIL_DIR: z.string().min(1).optional(),
+  AUTH_LIMIT: z.coerce.number().int().min(1).max(200).default(12),
   LOG_LEVEL: z.enum(["debug", "log", "warn", "error"]).default("log"),
 });
-export const validate = (env: Record<string, unknown>) => schema.parse(env);
+export function validate(env: Record<string, unknown>) {
+  const config = schema.parse(env);
+  if (
+    config.NODE_ENV === "production" &&
+    (config.COOKIE_SECURE !== "true" ||
+      config.DEV_MAIL_DIR ||
+      config.ALLOWED_ORIGINS.some((origin) => !origin.startsWith("https://")))
+  )
+    throw new Error(
+      "Production requires HTTPS and secure cookies with development mail disabled",
+    );
+  return config;
+}
 export type Environment = z.infer<typeof schema>;

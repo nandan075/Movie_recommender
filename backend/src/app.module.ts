@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { validate } from "./config/environment";
+import { AuthModule } from "./auth/auth.module";
 import { HealthModule } from "./health/health.module";
 import { MoviesModule } from "./movies/movies.module";
 import { RecommendationsModule } from "./recommendations/recommendations.module";
@@ -11,6 +12,7 @@ import { RecommendationsModule } from "./recommendations/recommendations.module"
       envFilePath: [".env", "../.env"],
       validate,
     }),
+    AuthModule,
     HealthModule,
     MoviesModule,
     RecommendationsModule,

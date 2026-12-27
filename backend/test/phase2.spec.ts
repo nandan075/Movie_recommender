@@ -1,0 +1,138 @@
+import { Test } from "@nestjs/testing";
+import { INestApplication } from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import { randomUUID } from "node:crypto";
+import request from "supertest";
+import { Database } from "../src/database/database.module";
+import { configure } from "../src/common/http";
+import { DevelopmentMail } from "../src/auth/auth.service";
+
+let app: INestApplication, db: Database;
+const send = jest.fn();
+const origin = "http://localhost:5173";
+const api = () => request(app.getHttpServer());
+const post = (path: string) => api().post("/api/v1/" + path);
+const get = (path: string) => api().get("/api/v1/" + path);
+const auth = (token: string) => ({ Authorization: "Bearer " + token });
+const creds = () => ({
+  email: randomUUID() + "@example.invalid",
+  password: randomUUID(),
+  displayName: "Tester",
+});
+const login = async (user: ReturnType<typeof creds>) => {
+  const res = await post("auth/login")
+    .send({ email: user.email, password: user.password })
+    .expect(200);
+  return {
+    jwt: res.body.accessToken as string,
+    cookie: String(res.headers["set-cookie"]![0]).split(";")[0]!,
+  };
+};
+const register = async () => {
+  const user = creds();
+  await post("auth/register").send(user).expect(202);
+  return { ...user, ...(await login(user)) };
+};
+const refresh = (cookie: string) =>
+  post("auth/refresh").set({
+    "X-CineMatch": "1",
+    Origin: origin,
+    Cookie: cookie,
+  });
+beforeAll(async () => {
+  const url = process.env.TEST_DATABASE_URL!;
+  if (!new URL(url).pathname.endsWith("_test"))
+    throw Error("Use isolated fixtures");
+  process.env.DATABASE_URL = url;
+  process.env.NODE_ENV = "test";
+  process.env.AUTH_LIMIT = "200";
+  process.env.DEV_MAIL_DIR = "unused";
+  const { AppModule } = await import("../src/app.module");
+  const mod = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(DevelopmentMail)
+    .useValue({ send })
+    .compile();
+  app = mod.createNestApplication();
+  configure(app);
+  await app.init();
+  db = app.get(Database);
+});
+afterAll(async () => {
+  await app?.close();
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+test("registration cannot elevate, enumerate or expose secrets", async () => {
+  const user = creds();
+  await post("auth/register")
+    .send({ ...user, role: "ADMIN" })
+    .expect(400);
+  for (let i = 0; i < 2; i++)
+    await post("auth/register").send(user).expect(202, { accepted: true });
+  await post("auth/login")
+    .send({ email: user.email, password: randomUUID() })
+    .expect(401);
+  const { jwt } = await login(user);
+  const me = await get("auth/me").set(auth(jwt)).expect(200);
+  expect(me.body.role).toBe("USER");
+  expect(me.body.passwordHash).toBeUndefined();
+  const stored = await db.user.findUniqueOrThrow({
+    where: { email: user.email },
+  });
+  expect(stored.passwordHash).toMatch(/^\$argon2id/);
+});
+test("rejects expired tokens and unauthenticated requests", async () => {
+  const { jwt } = await register();
+  const signer = app.get(JwtService);
+  const { sid, sub } = signer.decode(jwt);
+  const old = signer.sign(
+    { sid, sub },
+    { expiresIn: -10, issuer: "cinematch", audience: "cinematch-api" },
+  );
+  await get("auth/me").set(auth(old)).expect(401);
+  await get("auth/me").expect(401);
+});
+test("refresh needs origin and header, rotates, detects reuse and revokes family", async () => {
+  const { cookie } = await register();
+  await post("auth/refresh")
+    .set("Cookie", cookie)
+    .set("Origin", origin)
+    .expect(403);
+  await refresh(cookie).set("Origin", "https://other.invalid").expect(403);
+  const r = await refresh(cookie).expect(200);
+  expect(r.headers["set-cookie"]![0]).toMatch(
+    /HttpOnly.*Secure.*SameSite=Strict/,
+  );
+  await refresh(cookie).expect(401);
+  await get("auth/me").set(auth(r.body.accessToken)).expect(401);
+});
+test("concurrent refresh allows a single winner", async () => {
+  const { cookie } = await register();
+  const results = await Promise.all([refresh(cookie), refresh(cookie)]);
+  expect(results.map((r) => r.status).sort()).toEqual([200, 401]);
+  await refresh(cookie).expect(401);
+});
+test("logout revokes only one device until logout-all", async () => {
+  const user = await register(),
+    next = await login(user);
+  await post("auth/logout").set(auth(user.jwt)).expect(204);
+  await refresh(user.cookie).expect(401);
+  await post("auth/logout-all").set(auth(next.jwt)).expect(204);
+  await get("auth/me").set(auth(next.jwt)).expect(401);
+});
+test("reset is single use and password changes invalidate sessions", async () => {
+  const a = await register();
+  await post("auth/forgot-password").send({ email: a.email }).expect(202);
+  const token = send.mock.calls.at(-1)![1];
+  const b = { token, newPassword: randomUUID() };
+  await post("auth/reset-password").send(b).expect(204);
+  await post("auth/reset-password").send(b).expect(401);
+  await refresh(a.cookie).expect(401);
+  const next = await login({ ...a, password: b.newPassword });
+  await post("auth/password")
+    .set(auth(next.jwt))
+    .send({ currentPassword: b.newPassword, newPassword: randomUUID() })
+    .expect(204);
+  await get("auth/me").set(auth(next.jwt)).expect(401);
+});
