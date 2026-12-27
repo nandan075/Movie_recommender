@@ -162,3 +162,27 @@ test("private profile, preferences, session listing and deactivation", async () 
   await refresh(a.cookie).expect(401);
   await get("users/me").set(h).expect(401);
 });
+test("catalogue combines bounded filters with stable sorts and literal suggestions", async () => {
+  const movie = await db.movie.findFirstOrThrow({
+    where: {
+      genres: { some: {} },
+      year: { not: null },
+      language: { not: null },
+    },
+    include: { genres: { include: { genre: true } } },
+  });
+  const r = await get("movies")
+    .query({
+      year: movie.year,
+      language: movie.language,
+      genre: movie.genres[0]!.genre.name,
+      sort: "popular",
+    })
+    .expect(200);
+  expect(r.body.items.length).toBeGreaterThan(0);
+  expect(r.body.items[0].year).toBe(movie.year);
+  await get("movies?sort=newest&after=0").expect(400);
+  await get("movies?year=10000").expect(400);
+  await get("movies/suggestions?q=ab").expect(400);
+  await get("movies/suggestions?q=Movie").expect(200);
+});
