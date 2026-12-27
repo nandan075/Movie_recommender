@@ -1,5 +1,5 @@
 import { test, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { App } from "./App";
 import { apiBase } from "./api";
 afterEach(() => {
@@ -32,4 +32,44 @@ test("shows errors without substituting data", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error()));
   render(<App />);
   expect(await screen.findByRole("alert")).toBeTruthy();
+});
+
+test("details, similar results and an ephemeral favorite use the application API", async () => {
+  const movie = { canonicalId: 0, title: "Zero", overview: "An overview" };
+  const call = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ status: "ready" }))
+    .mockResolvedValueOnce(Response.json({ items: [movie] }))
+    .mockResolvedValueOnce(Response.json(movie))
+    .mockResolvedValueOnce(
+      Response.json({
+        items: [{ canonicalId: 4, rank: 1, title: "Recommended" }],
+      }),
+    )
+    .mockResolvedValueOnce(Response.json({ items: [] }));
+  vi.stubGlobal("fetch", call);
+  render(<App />);
+  fireEvent.click(await screen.findByText("Zero"));
+  expect(await screen.findByText("An overview")).toBeTruthy();
+  expect(await screen.findByText("Recommended")).toBeTruthy();
+  fireEvent.click(screen.getByText("Use as a 5-star favorite"));
+  expect(await screen.findByText("No matching recommendations.")).toBeTruthy();
+  expect(call.mock.calls[3]?.[0]).toContain("/api/v1/recommendations/similar");
+  expect(call.mock.calls[4]?.[0]).toContain("/api/v1/recommendations/personal");
+});
+test("inference failure leaves movie details available", async () => {
+  const movie = { canonicalId: 0, title: "Zero", overview: "An overview" };
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ status: "ready" }))
+      .mockResolvedValueOnce(Response.json({ items: [movie] }))
+      .mockResolvedValueOnce(Response.json(movie))
+      .mockResolvedValueOnce(new Response("", { status: 503 })),
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByText("Zero"));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.getByText("An overview")).toBeTruthy();
 });

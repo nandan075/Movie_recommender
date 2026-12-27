@@ -1,5 +1,7 @@
 # Phase 1 API contract
 
+The production Compose UI serves static files. It sends requests to the browser-visible NestJS base URL configured at image build. Internal Docker hostnames belong only in server-side configuration. FastAPI reports separate load_ms, warmup_ms and total startup_ms in model information after the pinned worker warms both routes. During a model restart, treat refused connections and ML readiness 503 as temporarily unavailable. NestJS catalogue reads can continue if the database is healthy. See [recovery checks](phase1_docker_verification.md#troubleshooting-and-recovery).
+
 The development frontend uses the configured NestJS base URL. Local NestJS Swagger is at [Docs](http://localhost:3000/docs) and the JSON specification is at [/docs-json](http://localhost:3000/docs-json). Swagger is disabled in production mode.
 
 | GET path | Response |
@@ -19,4 +21,17 @@ Both services accept an X-Request-ID with one to eighty ASCII letters, numbers, 
 
 FastAPI exposes [OpenAPI](http://localhost:8000/docs), GET /health/live, GET /health/ready and GET /model/info. The last two return status, ready and a nullable version. Model info remains HTTP 200. Readiness returns 503 for pending, missing or error. Only loading a verified non-smoke bundle can produce ready. The process health check stays independent. Logging does not include model inputs or exception payloads.
 
-The optional Phase 4 startup path in `ml-service/app/engine.py` imports the existing RecommendationEngine. Supply the same runtime source version, full dependencies, a read-only reviewed bundle and sufficient memory. Each worker loads an engine at startup. No recommendation calls are exposed in this phase.
+Title search uses `GET /api/v1/movies?q=star&limit=6&after=0`. The trimmed, case-insensitive literal substring must have 1 to 100 characters. Omit the cursor for the first page. When supplied, it replaces the page offset and excludes the specified canonical ID. Continue from the last displayed ID while hasMore is true.
+
+## Read-only predictions
+
+| NestJS POST | Example JSON body |
+| --- | --- |
+| `/api/v1/recommendations/similar` | `{"canonicalId":0,"limit":6}` |
+| `/api/v1/recommendations/personal` | `{"history":[{"canonicalId":0,"rating":5,"timestamp":1700000000}],"limit":6}` |
+
+Use integer canonical IDs from the same catalogue. Limit defaults to 10 and must be between 1 and MAX_TOP_K (up to 50). Supply at most 500 events in Unix seconds from zero through now. Ratings use half-star increments from 0.5 through 5. Latest timestamp wins for repeated movies. An explicit empty history uses popularity. Omitting history is invalid. Neither route accepts a training user ID.
+
+HTTP 200 returns `{version, items}`. Each item includes the movie fields above, rank, score and strategy. Scores are ranking values, with no probability interpretation. An empty list is valid. Filtering unavailable titles may leave gaps in ranks. Bad bodies return 400, unknown movies 404, invalid upstream results 502, unavailable services or snapshot mismatch 503, and client deadline expiry 504. A dropped connection or upstream 502/504 can trigger one more attempt. Local timeouts and model readiness failures end the request.
+
+Internal POST paths omit `/api/v1`, use `movie_id` in place of `canonicalId`, and return `movie_id, rank, score, strategy, model_version` per item plus version, catalogue_sha256 and preprocessing_sha256. Pydantic validation errors return 422. Successful NestJS Server-Timing values in milliseconds include ml (successful round trip), inference (inside ml) and enrich (database fetch and ID map). Model info adds policies, movie count, time to load, startup time and process memory when available.

@@ -34,6 +34,20 @@ def test_repeat(db, source):
     assert again["genre_links"] == 36 and again["indian"] == 21
     assert again["without_cf"] == 8 and again["tmdb_only"] == 6
     assert again["missing_canonical"] == []
+    assert again["database_bytes"] > 0
+    assert db.execute('SELECT "verifiedRows" FROM "CatalogSnapshot" WHERE id=1').fetchone() == (36,)
+
+
+def test_interrupted_import_disables_ranking(db, source, monkeypatch):
+    def interrupted(*args, **kwargs):
+        raise RuntimeError("interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(catalog, "write_batch", interrupted)
+        with pytest.raises(RuntimeError, match="interrupted"):
+            catalog.import_catalog(db, source, 9)
+    assert db.execute('SELECT "verifiedRows" FROM "CatalogSnapshot" WHERE id=1').fetchone() == (0,)
+    assert catalog.import_catalog(db, source, 9)["complete"]
 
 
 def test_resolve(db):

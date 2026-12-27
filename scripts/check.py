@@ -25,22 +25,27 @@ def run(directory, *args):
     subprocess.run(args, cwd=root / directory, env=env, check=True)
 
 
+def pytest_suite(directory, *tests):
+    with tempfile.TemporaryDirectory(dir=root / "artifacts") as scratch:
+        run(
+            directory,
+            sys.executable,
+            "-m",
+            "pytest",
+            *tests,
+            "-q",
+            "--basetemp",
+            str(Path(scratch) / "pytest"),
+        )
+
+
 for app in ("backend", "frontend"):
     if app == "backend":
         run(app, npm, "run", "generate")
         run(app, npm, "run", "migrate")
-        run(".", sys.executable, "-m", "pytest", "scripts/test_database.py", "-q")
+        pytest_suite(".", "scripts/test_database.py", "scripts/test_acceptance.py")
     for script in ("lint", "typecheck", "build", "test"):
         run(app, npm, "run", script)
 run(".", sys.executable, "-m", "ruff", "check", "scripts", "ml-service")
 run(".", sys.executable, "-m", "ruff", "format", "--check", "scripts", "ml-service")
-with tempfile.TemporaryDirectory(dir=root / "artifacts") as scratch:
-    run(
-        "ml-service",
-        sys.executable,
-        "-m",
-        "pytest",
-        "-q",
-        "--basetemp",
-        str(Path(scratch) / "pytest"),
-    )
+pytest_suite("ml-service")

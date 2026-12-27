@@ -2,13 +2,13 @@
 
 ## Full-stack Phase 1
 
-The [development guide](docs/development_setup.md) covers Docker Compose, native setup, isolated tests and catalogue import. NestJS serves health checks and a canonical-ID movie preview. React displays database titles. FastAPI reports pending model readiness until an approved release is installed.
+The [final Phase 1 report](docs/phase1_final_acceptance.md) covers real-data acceptance, the [Docker runbook](docs/phase1_docker_verification.md) shows how to run the stack, and the [CPU benchmark](docs/phase1_performance_benchmark.md) compares Windows and WSL2. React browses and searches PostgreSQL through NestJS. NestJS calls FastAPI for similar movies and personal previews, then adds titles in rank order. The catalogue remains usable when inference is unavailable. See [local setup](docs/development_setup.md).
 
-See the [Phase 1 report](docs/phase1_report.md), [service architecture](docs/fullstack_architecture.md), [database diagram](docs/database_schema.md), [API conventions](docs/api_conventions.md), [catalogue contract](docs/catalog_import.md) and [placement learning notes](docs/phase1_learning_notes.md).
+See the [original foundation report](docs/phase1_report.md), [service architecture](docs/fullstack_architecture.md), [database diagram](docs/database_schema.md), [API conventions](docs/api_conventions.md), [catalogue contract](docs/catalog_import.md) and [placement learning notes](docs/phase1_learning_notes.md).
 
 ## Final validation and Python inference
 
-Run [Notebook 08](notebooks/08_final_model_validation.ipynb) with the seven saved outputs. It compares semantic cold-start routes, keeps the Notebook 07 movie and Notebook 04 personalized controls, and exports a verified assembly plan. Full validation and release approval are pending.
+[Notebook 08](notebooks/08_final_model_validation.ipynb) is frozen at `cinematch-08-ecc3331475380f9d` with movie `rollback` and personal `sparse_0`. Notebook 09 improved experimental shortlisting, but no challenger qualified. Neither selected route returned a relevant cold item in the held-out top ten. The full release and 1,538,596-row PostgreSQL catalogue were verified locally. For a new installation, follow the [CPU release instructions](docs/deployment_preparation.md#local-cpu-release).
 
 Read the [architecture](docs/model_architecture.md), [evaluation and local tests](docs/model_evaluation.md), [Python interface](docs/inference_api.md), [artifact contract](docs/artifact_manifest.md), [Kaggle and assembly instructions](docs/deployment_preparation.md) and [limitations](docs/known_limitations.md).
 

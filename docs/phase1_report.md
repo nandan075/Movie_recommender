@@ -1,5 +1,7 @@
 # CineMatch Phase 1 handoff
 
+This is the historical foundation handoff. See the [current integration report](phase1_completion_report.md) for the subsequent Docker, API and release checks.
+
 **Local foundation implemented and verified with fixtures. Docker runtime and full-data verification remain open.** No authentication or later product endpoints were added.
 
 ## Repository and implementation

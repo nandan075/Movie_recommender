@@ -1,5 +1,12 @@
 import { useState, useEffect } from "react";
-import { preview, type Movie } from "./api";
+import {
+  preview,
+  details,
+  recommend,
+  type Movie,
+  type Picked,
+  type Page,
+} from "./api";
 
 function Projector() {
   return (
@@ -77,13 +84,128 @@ function Projector() {
     </svg>
   );
 }
+function MovieDetails({
+  id,
+  open,
+  close,
+}: {
+  id: number;
+  open: (id: number) => void;
+  close: () => void;
+}) {
+  const [movie, setMovie] = useState<Movie | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [personal, setPersonal] = useState(false);
+  const [items, setItems] = useState<Picked[] | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const c = new AbortController();
+    details(id, c.signal)
+      .then((x) => {
+        if (!c.signal.aborted) setMovie(x);
+      })
+      .catch(() => {
+        if (!c.signal.aborted) setFailed(true);
+      });
+    return () => c.abort();
+  }, [id]);
+  useEffect(() => {
+    if (!movie) return;
+    const c = new AbortController();
+    recommend(id, personal, c.signal)
+      .then((x) => {
+        if (!c.signal.aborted) setItems(x);
+      })
+      .catch(() => {
+        if (!c.signal.aborted) setOffline(true);
+      });
+    return () => c.abort();
+  }, [id, movie, personal, retry]);
+  const change = (mode: boolean) => {
+    setPersonal(mode);
+    setItems(null);
+    setOffline(false);
+    setRetry((n) => n + 1);
+  };
+  return (
+    <section className="py-8" aria-label="Movie details">
+      <button onClick={close}>← Back to catalog</button>
+      {failed ? (
+        <p role="alert" className="notice mt-4">
+          Movie unavailable.
+        </p>
+      ) : !movie ? (
+        <p role="status">Loading details…</p>
+      ) : (
+        <>
+          <h2 className="mt-5">{movie.title}</h2>
+          <p className="text-sm">
+            #{movie.canonicalId} · {movie.year ?? "Year unknown"} ·{" "}
+            {movie.language?.toUpperCase() ?? "Language unknown"}
+          </p>
+          <p className="my-4 max-w-3xl">
+            {movie.overview || "Overview unavailable."}
+          </p>
+          <div className="flex flex-wrap gap-3 mb-4">
+            <button aria-pressed={!personal} onClick={() => change(false)}>
+              Similar movies
+            </button>
+            <button aria-pressed={personal} onClick={() => change(true)}>
+              Use as a 5-star favorite
+            </button>
+          </div>
+          {personal && (
+            <p className="mb-3 text-sm">
+              Based on this favorite for this preview only. No rating is saved.
+            </p>
+          )}
+          {offline ? (
+            <div role="alert" className="notice">
+              Recommendations unavailable.{" "}
+              <button onClick={() => change(personal)}>Try again</button>
+            </div>
+          ) : !items ? (
+            <p role="status">Finding recommendations…</p>
+          ) : !items.length ? (
+            <p className="notice">No matching recommendations.</p>
+          ) : (
+            <ol
+              className="grid md:grid-cols-2 gap-3"
+              aria-label="Recommendations"
+            >
+              {items.map((x) => (
+                <li key={x.canonicalId} className="rounded-xl">
+                  <button
+                    className="movie-row"
+                    onClick={() => open(x.canonicalId)}
+                  >
+                    <span className="ticket">#{x.rank}</span>
+                    <span>
+                      {x.title} {x.year && "(" + x.year + ")"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function App() {
-  const [data, setData] = useState<Movie[] | null>(null);
+  const [data, setData] = useState<Page | null>(null);
+  const [query, setQuery] = useState("");
+  const [term, setTerm] = useState("");
+  const [pages, setPages] = useState<number[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const c = new AbortController();
-    preview(c.signal)
+    preview(c.signal, query, pages.at(-1))
       .then((rows) => {
         if (!c.signal.aborted) setData(rows);
       })
@@ -91,7 +213,7 @@ export function App() {
         if (!c.signal.aborted) setError(true);
       });
     return () => c.abort();
-  }, [attempt]);
+  }, [attempt, query, pages]);
   const refresh = () => {
     setError(false);
     setData(null);
@@ -118,47 +240,109 @@ export function App() {
           <h1>
             Movie catalog<span>.</span>
           </h1>
-          <p>Browse the first six titles in the CineMatch database.</p>
+          <p>Find a title and explore recommendations from CineMatch.</p>
         </div>
         <Projector />
       </section>
-      <section className="py-9">
-        <div className="flex items-center justify-between mb-5">
-          <h2>Catalog preview</h2>
-          <button onClick={refresh} disabled={!data && !error}>
-            <span aria-hidden="true">↻</span> Refresh
-          </button>
-        </div>
-        {error ? (
-          <div role="alert" className="notice">
-            Unable to load the catalog. Check the API and database, then
-            refresh.
+      {selected !== null ? (
+        <MovieDetails
+          key={selected}
+          id={selected}
+          open={setSelected}
+          close={() => setSelected(null)}
+        />
+      ) : (
+        <section className="py-9">
+          <div className="flex items-center justify-between mb-5">
+            <h2>Catalog preview</h2>
+            <button onClick={refresh} disabled={!data && !error}>
+              <span aria-hidden="true">↻</span> Refresh
+            </button>
           </div>
-        ) : !data ? (
-          <div className="notice">Loading movies…</div>
-        ) : !data.length ? (
-          <div className="notice">No movies have been imported yet.</div>
-        ) : (
-          <ul className="grid md:grid-cols-2 gap-3">
-            {data.map((movie) => (
-              <li
-                className="flex items-center gap-4 rounded-xl p-5"
-                key={movie.canonicalId}
+          <form
+            className="flex gap-2 mb-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setQuery(term.trim());
+              setPages([]);
+              refresh();
+            }}
+          >
+            <input
+              type="search"
+              aria-label="Search movies"
+              maxLength={100}
+              className="min-w-0 flex-1 rounded-full bg-white border border-neutral-300 px-4 py-2"
+              value={term}
+              placeholder="Search by title"
+              onChange={(e) => setTerm(e.target.value)}
+            />
+            <button type="submit">Search</button>
+          </form>
+          {error ? (
+            <div role="alert" className="notice">
+              Unable to load the catalog. Check the API and database, then
+              refresh.
+            </div>
+          ) : !data ? (
+            <div className="notice">Loading movies…</div>
+          ) : !data.items.length ? (
+            <div className="notice">
+              {query
+                ? "No movies match this title."
+                : "No movies have been imported yet."}
+            </div>
+          ) : (
+            <ul className="grid md:grid-cols-2 gap-3">
+              {data.items.map((movie) => (
+                <li className="rounded-xl" key={movie.canonicalId}>
+                  <button
+                    className="movie-row"
+                    onClick={() => setSelected(movie.canonicalId)}
+                  >
+                    <span className="ticket">#{movie.canonicalId}</span>
+                    <span className="min-w-0">
+                      <span className="font-semibold break-words">
+                        {movie.title}
+                      </span>
+                      <span className="block text-sm mt-1 text-neutral-600">
+                        {[movie.year, movie.language?.toUpperCase()]
+                          .filter(Boolean)
+                          .join(" · ") || "Metadata unavailable"}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <nav aria-label="Catalog pages" className="flex gap-3 mt-5">
+            {pages.length > 0 && (
+              <button
+                onClick={() => {
+                  setPages(pages.slice(0, -1));
+                  refresh();
+                }}
               >
-                <div className="ticket">#{movie.canonicalId}</div>
-                <div className="min-w-0">
-                  <h3 className="font-semibold break-words">{movie.title}</h3>
-                  <p className="text-sm mt-1 text-neutral-600">
-                    {[movie.year, movie.language?.toUpperCase()]
-                      .filter(Boolean)
-                      .join(" · ") || "Metadata unavailable"}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                Previous
+              </button>
+            )}
+            {data?.hasMore && (
+              <button
+                onClick={() => {
+                  const last = data.items.at(-1);
+                  if (last) {
+                    setPages([...pages, last.canonicalId]);
+                    refresh();
+                  }
+                }}
+              >
+                Next
+              </button>
+            )}
+          </nav>
+        </section>
+      )}
     </main>
   );
 }

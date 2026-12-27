@@ -1,5 +1,14 @@
 # Phase 1 placement notes
 
+## Explaining the production checks
+
+- **Build and runtime isolation.** [The frontend image](../frontend/Dockerfile) compiles TypeScript and React in Node and copies only static assets into an unprivileged Nginx runtime. A browser-visible Vite setting is fixed during the build. A server-side connection URL stays private and can change at container creation.
+- **Readiness and failure isolation.** [Compose](../docker-compose.yml) waits for database health before starting NestJS. A model can take much longer to load. Requiring it before serving the catalogue would turn an inference outage into a browsing outage.
+- **Connection reuse and batching.** A single injected Prisma pool serves each NestJS process. A ranked list requires one metadata lookup and an ID map to restore order. Parallel clients can increase throughput until the serialized engine or another shared resource creates a queue.
+- **Measurement.** [The load driver](../scripts/loadtest.py) checks every timed response against direct predictions and SQL titles. Interpret P95 alongside request rate and errors. More in-flight requests can increase waiting time without increasing completed requests per second.
+- **Memory accounting.** [The sampler](../scripts/resources.py) records Linux cgroup working sets, VM swap traffic and host usage separately. The Windows total already includes the VM. Adding container memory to that total double-counts the same physical RAM. File-backed pages can be evicted. Cumulative swap-in and swap-out deltas reveal paging activity that a single swap occupancy reading misses.
+- **Recovery and correctness.** A successful restart proves little about persistence until the catalogue count and fingerprints are checked. Frozen historical query cohorts test model equivalence. A real browser exercises CORS, request handling, rendering and recovery.
+
 ## Walk through one request
 
 A browser renders the React component in [App.tsx](../frontend/src/App.tsx). Its effect calls [api.ts](../frontend/src/api.ts). The HTTP client asks NestJS for readiness and a small page. The client knows the URL and response shape. PostgreSQL credentials stay on the server. This is the client-server boundary.
@@ -30,13 +39,13 @@ A migration is versioned SQL that moves a database to a defined state. Prisma ge
 
 [The importer](../scripts/catalog.py) stages rows and upserts within a transaction. Atomicity means a conflict rolls back that batch. Consistency comes from identity checks and database constraints. Isolation prevents another transaction from reading uncommitted changes. Durability means committed rows survive a normal database restart. Batches can commit independently. Rerunning the same snapshot is idempotent because unchanged rows are skipped and unique relationship keys prevent duplicates.
 
-Use EXPLAIN ANALYZE to see the plan the optimizer chose and how much work occurred. On 36 fixture movies a sequential scan was reasonable. An index consumes storage and slows writes. Benchmark again on the intended catalogue before adding trigram or full-text indexes.
+Use EXPLAIN ANALYZE to see the plan the optimizer chose and how much work occurred. On 36 fixture movies a sequential scan was reasonable. An index consumes storage and slows writes. Measure the new partial trigram and cursor indexes again on the full catalogue before drawing performance conclusions.
 
 ## Services and operations
 
 A Docker image contains application files and dependencies. A container is a running instance. The [Compose file](../docker-compose.yml) gives containers DNS names such as db. A browser uses localhost. A named PostgreSQL volume retains data when the container is replaced. The model mount is read-only. The test database deliberately uses temporary storage.
 
-Liveness checks whether a process responds. Readiness checks whether it can do its job. FastAPI can be live and return 503 for model readiness. Movie inspection still works because NestJS needs PostgreSQL and does not yet depend on inference. This keeps the heavier Python service separate without splitting every application module into a new network service.
+Liveness checks whether a process responds. Readiness checks whether it can do its job. FastAPI can be live and return 503 for model readiness. Movie inspection still works because only the two prediction routes require the ML client. This keeps the heavier Python service separate without splitting every application module into a new network service.
 
 ## Practice questions
 
@@ -49,3 +58,7 @@ Liveness checks whether a process responds. Readiness checks whether it can do i
 7. **Why keep vectors outside PostgreSQL?** The engine needs contiguous arrays and indexes tied to a model release. Metadata lookups do not need those bytes.
 8. **How would you troubleshoot an empty screen?** Trace the response request ID, readiness, migration status, import report and the available flag. Check the configured browser origin separately.
 9. **Why use a modular monolith here?** Application features share relationships and transactions. Independent deployment of inference addresses the main runtime difference with limited operational complexity.
+
+## From request to response
+
+Follow [the implementation map](phase1_completion_report.md#h-backend-and-system-design) alongside [the API contract](api_conventions.md). A useful exercise is to trace an X-Request-ID through the NestJS controller, the inference client and the Python service. Compare the HTTP duration with the nested engine interval. Adding those two values would count inference twice. Run the same workload with two clients and compare throughput with P95. One shared engine protects memory but serialized ranking can increase queue time.

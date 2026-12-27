@@ -8,6 +8,8 @@ const schema = z.object({
   ML_SERVICE_URL: z
     .url({ protocol: /^https?$/ })
     .default("http://localhost:8000"),
+  ML_TIMEOUT_MS: z.coerce.number().int().min(50).max(30000).default(2500),
+  MAX_TOP_K: z.coerce.number().int().min(1).max(50).default(50),
   ALLOWED_ORIGINS: z
     .string()
     .default("http://localhost:5173")

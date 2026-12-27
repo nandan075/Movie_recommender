@@ -3,6 +3,7 @@ import { ConfigModule } from "@nestjs/config";
 import { validate } from "./config/environment";
 import { HealthModule } from "./health/health.module";
 import { MoviesModule } from "./movies/movies.module";
+import { RecommendationsModule } from "./recommendations/recommendations.module";
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -12,6 +13,7 @@ import { MoviesModule } from "./movies/movies.module";
     }),
     HealthModule,
     MoviesModule,
+    RecommendationsModule,
   ],
 })
 export class AppModule {}
