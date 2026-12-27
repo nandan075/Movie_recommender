@@ -1,3 +1,4 @@
+import { UsersModule } from "./users/users.module";
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { validate } from "./config/environment";
@@ -13,6 +14,7 @@ import { RecommendationsModule } from "./recommendations/recommendations.module"
       validate,
     }),
     AuthModule,
+    UsersModule,
     HealthModule,
     MoviesModule,
     RecommendationsModule,

@@ -136,3 +136,29 @@ test("reset is single use and password changes invalidate sessions", async () =>
     .expect(204);
   await get("auth/me").set(auth(next.jwt)).expect(401);
 });
+test("private profile, preferences, session listing and deactivation", async () => {
+  const a = await register(),
+    h = auth(a.jwt);
+  const genre = await db.genre.findFirstOrThrow();
+  await api()
+    .put("/api/v1/users/me")
+    .set(h)
+    .send({ displayName: "Reader", bio: "Movies", trackViews: true })
+    .expect(200);
+  const result = await api()
+    .put("/api/v1/users/me/preferences")
+    .set(h)
+    .send({ genres: [genre.name], languages: ["en"] })
+    .expect(200);
+  expect(result.body).toMatchObject({
+    displayName: "Reader",
+    genres: [genre.name],
+    languages: ["en"],
+  });
+  const rows = await get("users/me/sessions").set(h).expect(200);
+  expect(rows.body[0].current).toBe(true);
+  expect(rows.body[0].tokenHash).toBeUndefined();
+  await api().delete("/api/v1/users/me").set(h).expect(204);
+  await refresh(a.cookie).expect(401);
+  await get("users/me").set(h).expect(401);
+});
