@@ -1,3 +1,4 @@
+import { Accounts, AccountPanel, MovieActions } from "./account";
 import { useState, useEffect } from "react";
 import {
   preview,
@@ -147,6 +148,7 @@ function MovieDetails({
           <p className="my-4 max-w-3xl">
             {movie.overview || "Overview unavailable."}
           </p>
+          <MovieActions id={id} />
           <div className="flex flex-wrap gap-3 mb-4">
             <button aria-pressed={!personal} onClick={() => change(false)}>
               Similar movies
@@ -196,6 +198,13 @@ function MovieDetails({
 }
 
 export function App() {
+  return (
+    <Accounts>
+      <Catalogue />
+    </Accounts>
+  );
+}
+function Catalogue() {
   const [data, setData] = useState<Page | null>(null);
   const [query, setQuery] = useState("");
   const [term, setTerm] = useState("");
@@ -234,6 +243,7 @@ export function App() {
           {error ? "API offline" : data ? "API connected" : "Connecting…"}
         </span>
       </header>
+      <AccountPanel />
       <section className="hero">
         <div className="relative z-10">
           <small>DEVELOPMENT PREVIEW</small>
