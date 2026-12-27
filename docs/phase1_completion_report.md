@@ -1,6 +1,8 @@
 # CineMatch Phase 1 completion report
 
-**24 December 2026 | Native CPU integration verified | Full-model Docker run pending | Phase 2 on hold**
+**Historical snapshot from 24 December 2026**
+
+The [27 December acceptance report](phase1_final_acceptance.md) supersedes the test counts and Docker status below. The full deployment has since passed the 5,000-query replay and real catalogue checks. Use the [current runbook](phase1_docker_verification.md) for the persistent WSL setup.
 
 The three missing downloads were supplied and verified. The Windows CPU stack now serves the full Notebook 08 release and catalogue. Local regression, browser and performance checks passed. The earlier Compose test covered disabled inference and a fixture database. Loaded-model Compose verification remains open. No training, challenger promotion or Phase 2 work took place.
 
@@ -90,7 +92,7 @@ Both migrations applied. The new partial indexes cover available titles with pg_
 - Live native services returned browse, search and canonical detail responses. Headless Chrome exercised a 380-pixel viewport, title search, details, both recommendation-unavailable states and the horizontal overflow check. No HTTP interception was used.
 - Both NestJS POST routes reached FastAPI on a populated fixture database. Matching request IDs and 503 responses were observed with inference disabled. The positive payload, timeout, retry, enrichment and ordering tests used controlled dependencies. See the [API contract](api_conventions.md).
 - In a temporary private WSL Ubuntu Docker environment, Compose configuration, builds, startup and rebuild passed. PostgreSQL, FastAPI, NestJS and Vite were healthy with LOAD_MODEL=false. Model info and liveness returned 200. Model readiness correctly returned 503. The frontend container reached the backend, NestJS reached ML and PostgreSQL, and all 36 rows survived a database restart. The separate CPU build imported the engine with CPU PyTorch.
-- The temporary Compose stack and daemon were stopped and their isolated WSL scratch storage was removed. A persistent Docker installation was unavailable. The native run above closed the real prediction and browser checks. Docker remains unavailable on the host. WSL reported 7,531 MiB total and 6,772 MiB free before loading any containers. The measured native worker alone peaked at 6,959 MiB. Full-model Compose was left unverified on this configuration.
+- The temporary Compose stack and daemon were stopped and their isolated WSL scratch storage was removed. A persistent Docker installation was unavailable. The native run above closed the real prediction and browser checks. Docker was unavailable on the host at that time. WSL reported 7,531 MiB total and 6,772 MiB free before loading any containers. The measured native worker alone peaked at 6,959 MiB. Full-model Compose was left unverified on this configuration.
 
 ## F. Testing results
 
@@ -189,7 +191,7 @@ Expected handoff status is the branch line alone. Private archives, model bundle
 
 ## J. Final verdict and independent verification
 
-**Native Phase 1 verification passed. Full-model Docker verification remains open. Phase 2 requires review and approval.**
+**The 24 December run verified native inference. See [final acceptance](phase1_final_acceptance.md) for the subsequent Docker results. Phase 2 requires approval.**
 
 | Acceptance area | Status |
 | --- | --- |
@@ -197,7 +199,7 @@ Expected handoff status is the branch line alone. Private archives, model bundle
 | NestJS to FastAPI, canonical mapping and UI | Passed with the actual release and catalogue on Windows |
 | Assembly, real model readiness, full PostgreSQL import and identity checks | Passed |
 | Full-data integration, browser predictions, local engine regression and loaded CPU benchmarks | Passed on the native stack |
-| Compose integration | Four services, DNS, startup and persistence passed in fixture mode. Full-model readiness and HTTP benchmarks in Compose remain unverified. |
+| Compose integration | Four services, DNS, startup and persistence passed in fixture mode. The [subsequent full run](phase1_performance_benchmark.md) verified readiness and HTTP performance. |
 
 Use PowerShell at the repository root. The [setup guide](development_setup.md) covers private .env creation, Node and Python dependencies and commands to reproduce the automated suites with a dedicated test database. A running Compose installation or native PostgreSQL 17 is required for the database. The following steps assume the example ports and credentials from your private .env. Run each command only when the preceding check has succeeded.
 
@@ -266,7 +268,7 @@ For a full Compose trial, first stop all three native apps with Ctrl+C. Ensure t
 ```powershell
 $env:LOAD_MODEL = "true"
 $env:ARTIFACT_DIR = "./artifacts/final"
-docker compose up --build -d --wait --wait-timeout 360
+docker compose up --build -d --wait --wait-timeout 480
 docker compose ps
 ```
 

@@ -2,7 +2,7 @@
 
 ## Full-stack Phase 1
 
-The [Phase 1 completion report](docs/phase1_completion_report.md) records what passed and what remains blocked. React browses and searches PostgreSQL through NestJS. NestJS calls FastAPI for similar movies and personal previews, then adds titles in rank order. The catalogue remains usable when inference is unavailable. See [local setup](docs/development_setup.md).
+The [final Phase 1 report](docs/phase1_final_acceptance.md) covers real-data acceptance, the [Docker runbook](docs/phase1_docker_verification.md) shows how to run the stack, and the [CPU benchmark](docs/phase1_performance_benchmark.md) compares Windows and WSL2. React browses and searches PostgreSQL through NestJS. NestJS calls FastAPI for similar movies and personal previews, then adds titles in rank order. The catalogue remains usable when inference is unavailable. See [local setup](docs/development_setup.md).
 
 See the [original foundation report](docs/phase1_report.md), [service architecture](docs/fullstack_architecture.md), [database diagram](docs/database_schema.md), [API conventions](docs/api_conventions.md), [catalogue contract](docs/catalog_import.md) and [placement learning notes](docs/phase1_learning_notes.md).
 
