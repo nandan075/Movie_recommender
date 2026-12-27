@@ -1,0 +1,127 @@
+@import "tailwindcss";
+:root {
+  font-family: Inter, "Segoe UI", sans-serif;
+  background: #f8f6ee;
+  color: #16342e;
+}
+.logo {
+  background: #fb714f;
+  color: #182c27;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  width: 36px;
+  height: 36px;
+  font-size: 16px;
+  padding-left: 2px;
+  transform: rotate(-7deg);
+}
+.status,
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.status i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: #153e36;
+  color: #fcf7e8;
+  padding: clamp(32px, 5vw, 72px) 5%;
+  border-radius: 24px;
+}
+.hero small {
+  letter-spacing: 0.18em;
+  font-weight: 700;
+  font-size: 11px;
+  color: #ffd38b;
+}
+.hero h1,
+h2 {
+  font-family: Georgia, serif;
+  letter-spacing: -0.045em;
+}
+.hero h1 {
+  font-size: clamp(40px, 6.3vw, 83px);
+  line-height: 1.15;
+  margin: 14px 0;
+}
+.hero h1 span {
+  color: #fc7652;
+}
+.hero p {
+  font-size: 16px;
+  line-height: 1.55;
+  color: #d0e1d9;
+  max-width: 43%;
+}
+.projector {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 47%;
+  height: 100%;
+}
+h2 {
+  font-size: clamp(25px, 3vw, 34px);
+}
+button {
+  border: 1px solid #b9c7bd;
+  border-radius: 99px;
+  padding: 6px 15px;
+  cursor: pointer;
+}
+button span {
+  font-size: 18px;
+}
+button:hover {
+  background: #e6ece2;
+}
+button:disabled {
+  opacity: 0.6;
+}
+li,
+.notice {
+  background: #fffef9;
+  border: 1px solid #e6e2d6;
+}
+.ticket {
+  font-family: monospace;
+  font-weight: 700;
+  border: 1px dashed #c7b899;
+  padding: 12px 7px;
+  border-radius: 6px;
+  min-width: 62px;
+  text-align: center;
+  background: #f7eed9;
+}
+.notice {
+  padding: 36px 16px;
+  text-align: center;
+  border-radius: 12px;
+}
+@media (max-width: 680px) {
+  .hero {
+    padding-bottom: 148px;
+  }
+  .hero p {
+    max-width: 100%;
+  }
+  .projector {
+    width: 245px;
+    top: auto;
+    bottom: -6px;
+    height: 160px;
+  }
+  .status {
+    font-size: 12px;
+  }
+}

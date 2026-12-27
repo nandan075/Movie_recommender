@@ -1,0 +1,58 @@
+{
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "dev": "tsc-watch --onSuccess \"node dist/main.js\" -p tsconfig.build.json",
+    "test": "jest --runInBand",
+    "generate": "prisma generate",
+    "migrate": "prisma migrate deploy",
+    "seed": "prisma db seed"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "eslint": "^9.39.1",
+    "@eslint/js": "^9.39.1",
+    "typescript-eslint": "^8.48.0",
+    "prettier": "^3.7.0",
+    "@types/node": "^22.19.0",
+    "prisma": "~6.19.0",
+    "@nestjs/testing": "^11",
+    "jest": "^29.7",
+    "ts-jest": "^29",
+    "@types/jest": "^29",
+    "supertest": "^7",
+    "@types/supertest": "^6",
+    "@types/express": "^5",
+    "tsx": "^4",
+    "tsc-watch": "^7"
+  },
+  "name": "cinematch-backend",
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11",
+    "@nestjs/core": "^11",
+    "@nestjs/config": "^4",
+    "@nestjs/platform-express": "^11",
+    "@nestjs/swagger": "^11",
+    "@prisma/client": "~6.19.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.2",
+    "reflect-metadata": "^0.2",
+    "rxjs": "^7",
+    "zod": "^4"
+  }
+}

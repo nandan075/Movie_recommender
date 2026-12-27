@@ -1,0 +1,16 @@
+name: cinematch-checks
+services:
+  test-db:
+    image: postgres:17-bookworm
+    tmpfs:
+      - /var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: cinematch_test
+      POSTGRES_USER: fixture
+      POSTGRES_PASSWORD: ${TEST_PG_PASSWORD:?set a disposable password}
+    ports: ["127.0.0.1:55439:5432"]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","fixture","-d","cinematch_test"]
+      interval: 2s
+      retries: 30
+      timeout: 4s

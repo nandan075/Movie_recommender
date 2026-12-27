@@ -1,0 +1,260 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  DISABLED
+  DELETED
+}
+
+enum Source {
+  TMDB
+  MOVIELENS
+  IMDB
+}
+
+enum Visibility {
+  PENDING
+  PUBLIC
+  HIDDEN
+}
+
+enum EventType {
+  VIEW
+  IMPRESSION
+  CLICK
+  WATCHED
+  LIKE
+  DISLIKE
+}
+
+enum RecommendationMode {
+  SIMILAR
+  PERSONAL
+  POPULAR
+  PREFERENCES
+}
+
+model User {
+  id            String                  @id @default(uuid()) @db.Uuid
+  email         String                  @unique @db.VarChar(320)
+  displayName   String                  @db.VarChar(100)
+  passwordHash  String
+  role          Role                    @default(USER)
+  status        AccountStatus           @default(ACTIVE)
+  emailVerified Boolean                 @default(false)
+  createdAt     DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime                @updatedAt @db.Timestamptz(3)
+  ratings       Rating[]
+  reviews       Review[]
+  watchlist     WatchlistItem[]
+  interactions  Interaction[]
+  requests      RecommendationRequest[]
+  favorites     FavoriteMovie[]
+  genres        FavoriteGenre[]
+  languages     PreferredLanguage[]
+  sessions      Session[]
+}
+
+model CatalogSnapshot {
+  id                  Int      @id
+  catalogueSha256     String   @db.Char(64)
+  preprocessingSha256 String   @db.Char(64)
+  createdAt           DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model Movie {
+  id              Int                  @id @default(autoincrement())
+  canonicalId     Int                  @unique
+  sourceKey       String               @unique
+  title           String
+  originalTitle   String?
+  overview        String?
+  releaseDate     DateTime?            @db.Date
+  year            Int?                 @db.SmallInt
+  runtimeMinutes  Int?
+  language        String?
+  posterPath      String?
+  backdropPath    String?
+  popularity      Float?
+  ratingMean      Float?
+  ratingCount     Int?
+  available       Boolean              @default(true)
+  isIndian        Boolean
+  hasBaseCf       Boolean
+  inTmdb          Boolean
+  inMovielens     Boolean
+  createdAt       DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  externalIds     ExternalMovieId[]
+  genres          MovieGenre[]
+  ratings         Rating[]
+  reviews         Review[]
+  watchlist       WatchlistItem[]
+  interactions    Interaction[]
+  favorites       FavoriteMovie[]
+  recommendations RecommendationItem[]
+
+  @@index([title, year])
+  @@index([year])
+  @@index([language, year])
+  @@index([popularity(sort: Desc), canonicalId])
+}
+
+model ExternalMovieId {
+  source  Source
+  value   String
+  movieId Int
+  movie   Movie  @relation(fields: [movieId], references: [id], onDelete: Restrict)
+
+  @@id([source, value])
+  @@index([movieId])
+}
+
+model Genre {
+  id     Int             @id @default(autoincrement())
+  name   String          @unique
+  movies MovieGenre[]
+  users  FavoriteGenre[]
+}
+
+model MovieGenre {
+  movieId Int
+  genreId Int
+  movie   Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  genre   Genre @relation(fields: [genreId], references: [id], onDelete: Restrict)
+
+  @@id([movieId, genreId])
+  @@index([genreId, movieId])
+}
+
+model Rating {
+  userId    String   @db.Uuid
+  movieId   Int
+  value     Decimal  @db.Decimal(3, 1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Restrict)
+
+  @@id([userId, movieId])
+  @@index([movieId])
+}
+
+model Review {
+  userId     String     @db.Uuid
+  movieId    Int
+  content    String
+  visibility Visibility @default(PENDING)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @db.Timestamptz(3)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  movie      Movie      @relation(fields: [movieId], references: [id], onDelete: Restrict)
+
+  @@id([userId, movieId])
+  @@index([movieId, visibility, createdAt(sort: Desc)])
+}
+
+model WatchlistItem {
+  userId  String   @db.Uuid
+  movieId Int
+  addedAt DateTime @default(now()) @db.Timestamptz(3)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie   Movie    @relation(fields: [movieId], references: [id], onDelete: Restrict)
+
+  @@id([userId, movieId])
+  @@index([userId, addedAt(sort: Desc)])
+}
+
+model FavoriteGenre {
+  userId  String @db.Uuid
+  genreId Int
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  genre   Genre  @relation(fields: [genreId], references: [id], onDelete: Restrict)
+
+  @@id([userId, genreId])
+}
+
+model FavoriteMovie {
+  userId  String @db.Uuid
+  movieId Int
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie   Movie  @relation(fields: [movieId], references: [id], onDelete: Restrict)
+
+  @@id([userId, movieId])
+}
+
+model PreferredLanguage {
+  userId   String @db.Uuid
+  language String @db.VarChar(3)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, language])
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model RecommendationRequest {
+  id           String               @id @default(uuid()) @db.Uuid
+  userId       String?              @db.Uuid
+  mode         RecommendationMode
+  modelVersion String
+  latencyMs    Int?
+  createdAt    DateTime             @default(now()) @db.Timestamptz(3)
+  user         User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items        RecommendationItem[]
+  interactions Interaction[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([modelVersion, mode, createdAt])
+}
+
+model RecommendationItem {
+  requestId String                @db.Uuid
+  movieId   Int
+  rank      Int
+  strategy  String
+  request   RecommendationRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  movie     Movie                 @relation(fields: [movieId], references: [id], onDelete: Restrict)
+
+  @@id([requestId, movieId])
+  @@unique([requestId, rank])
+  @@index([movieId])
+}
+
+model Interaction {
+  id         BigInt                 @id @default(autoincrement())
+  type       EventType
+  userId     String?                @db.Uuid
+  movieId    Int
+  requestId  String?                @db.Uuid
+  occurredAt DateTime               @default(now()) @db.Timestamptz(3)
+  user       User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  movie      Movie                  @relation(fields: [movieId], references: [id], onDelete: Restrict)
+  request    RecommendationRequest? @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([userId, occurredAt(sort: Desc)])
+  @@index([movieId, type, occurredAt])
+  @@index([requestId, type])
+}

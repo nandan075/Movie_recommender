@@ -1,15 +1,65 @@
-# Ignore ML model files (too large for GitHub)
-movies.pkl
-similarity.pkl
+# Local settings and credentials
+.env*
+!.env.example
+.npmrc
+.pypirc
+credentials.json
+secrets.json
+*.key
+*.pem
+*.p12
+*.pfx
 
-# Python cache
+# Python environments, caches and test output
 __pycache__/
-*.pyc
-
-# Virtual environment (if you create one later)
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.venv/
+.venv-*/
 venv/
-env/
+.local-deps/
+.encoder-deps/
+.hf-cache/
 
-# System files
-.DS_Store
-Thumbs.db
+# Private data and generated ML bundles. Keep source notebooks and reviewed docs.
+/artifacts/*
+!/artifacts/.gitkeep
+*.csv
+*.tsv
+*.csv.gz
+*.tsv.gz
+*.parquet
+*.pkl
+*.joblib
+*.zip
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.npy
+*.npz
+*.faiss
+*.safetensors
+
+# Node dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.eslintcache
+.vite/
+
+# Local runtime and database files
+*.log
+*.dump
+*.sql.gz
+/postgres-data/
+/reports/local/
