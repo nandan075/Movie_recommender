@@ -1,5 +1,12 @@
 # CineMatch
 
+## Project roadmap
+
+- Model development and Phase 1 are closed.
+- Phase 2 is closed at `v0.2.0-phase2`. [Closure report](docs/phase2_closure_report.md)
+- Phase 3 covers the frontend and production preparation.
+- Phase 4 covers cloud deployment, verification and public release.
+
 ## Phase 2 backend
 
 Phase 2 adds PostgreSQL-backed accounts and sessions, ratings, reviews, private collections, consented activity, member recommendations, Redis and maintenance jobs. The [Phase 2 report](docs/phase2_completion_report.md) records validation and open items. See the [deployment instructions](docs/phase2_deployment_guide.md) and [API reference](docs/phase2_api_reference.md).
