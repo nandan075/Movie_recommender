@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const chrome = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const origin = process.env.UI_URL || "http://localhost:5173";
-const output = resolve("artifacts/phase3-screenshots");
+const output = resolve(process.env.CINEMATCH_SCREENSHOTS ?? "artifacts/phase3-screenshots");
 await mkdir(output, { recursive: true });
 const profile = await mkdtemp(resolve("artifacts/phase3-chrome-"));
 const args = ["--headless=new", "--remote-debugging-port=0", "--disable-background-networking", "--disable-gpu", "--no-first-run", "--renderer-process-limit=2", "--user-data-dir="+profile, "about:blank"];
