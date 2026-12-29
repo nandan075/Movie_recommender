@@ -4,8 +4,8 @@
 
 - Model development and Phase 1 are closed.
 - Phase 2 is closed at `v0.2.0-phase2`. [Closure report](docs/phase2_closure_report.md)
-- The Phase 3 frontend and production preparation are submitted for review.
-- Phase 4 covers cloud deployment, verification and public release.
+- Phase 3 is closed at `v0.3.0-phase3`. [Closure report](docs/phase3_closure_report.md)
+- Phase 4 evaluates zero-cost hosting and prepares the full production demonstration.
 
 ## Phase 3 application
 
