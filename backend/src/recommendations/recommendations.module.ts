@@ -32,6 +32,8 @@ import {
 } from "class-validator";
 import type { Response } from "express";
 import { z } from "zod";
+import { Actor, Principal, Protected } from "../auth/access";
+import { Cache } from "../cache/cache.module";
 import { Errors } from "../common/http";
 import { Database, DatabaseModule } from "../database/database.module";
 import { MovieView, select } from "../movies/movies.module";
@@ -93,6 +95,12 @@ const ranked = z.strictObject({
     )
     .max(50),
 });
+export const RELEASE = "cinematch-08-ecc3331475380f9d";
+type Onboarding = {
+  genres: string[];
+  languages: string[];
+  favorites: number[];
+};
 type Mode = "personal" | "similar";
 
 @Injectable()
@@ -182,7 +190,49 @@ export class Recommendations {
     private readonly client: InferenceClient,
     private readonly env: ConfigService,
   ) {}
-  async run(input: Similar | Personal, res: Response): Promise<Results> {
+  async registered(userId: string, limit: number, res: Response) {
+    const u = await this.db.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        ratings: {
+          where: { movie: { available: true } },
+          orderBy: [{ updatedAt: "desc" }, { movieId: "asc" }],
+          take: 500,
+          select: {
+            movie: { select: { canonicalId: true } },
+            value: true,
+            updatedAt: true,
+          },
+        },
+        favorites: {
+          where: { movie: { available: true } },
+          take: 50,
+          orderBy: [{ createdAt: "desc" }, { movieId: "asc" }],
+          select: { movie: { select: { canonicalId: true } } },
+        },
+        genres: { select: { genre: { select: { name: true } } } },
+        languages: { select: { language: true } },
+      },
+    });
+    const history = u.ratings.reverse().map((r) => ({
+      canonicalId: r.movie.canonicalId,
+      rating: r.value.toNumber(),
+      timestamp: Math.floor(r.updatedAt.getTime() / 1000),
+    }));
+    const preferences = history.length
+      ? undefined
+      : {
+          genres: u.genres.map((g) => g.genre.name),
+          languages: u.languages.map((l) => l.language),
+          favorites: u.favorites.map((f) => f.movie.canonicalId),
+        };
+    return this.run({ limit, history }, res, preferences);
+  }
+  async run(
+    input: Similar | Personal,
+    res: Response,
+    preferences?: Onboarding,
+  ): Promise<Results> {
     const personal = "history" in input;
     if (
       input.limit > this.env.getOrThrow<number>("MAX_TOP_K") ||
@@ -196,7 +246,10 @@ export class Recommendations {
     const ids = [
       ...new Set(
         personal
-          ? input.history.map((x) => x.canonicalId)
+          ? [
+              ...input.history.map((x) => x.canonicalId),
+              ...(preferences?.favorites ?? []),
+            ]
           : [input.canonicalId],
       ),
     ];
@@ -215,6 +268,7 @@ export class Recommendations {
     const payload = personal
       ? {
           limit: input.limit,
+          ...preferences,
           history: input.history.map((x) => ({
             movie_id: x.canonicalId,
             rating: x.rating,
@@ -228,6 +282,7 @@ export class Recommendations {
       String(res.getHeader("x-request-id")),
     );
     if (
+      (this.env.get("NODE_ENV") !== "test" && data.version !== RELEASE) ||
       snapshot.catalogueSha256 !== data.catalogue_sha256 ||
       snapshot.preprocessingSha256 !== data.preprocessing_sha256
     )
@@ -252,6 +307,8 @@ export class Recommendations {
           select,
         })
       : [];
+    if (movies.length !== wanted.length)
+      throw new ServiceUnavailableException("Enrichment incomplete");
     const byId = new Map(movies.map((x) => [x.canonicalId, x]));
     res.setHeader(
       "Server-Timing",
@@ -270,13 +327,59 @@ export class Recommendations {
 }
 @Controller("recommendations")
 class RecommendationController {
-  constructor(private readonly recommendations: Recommendations) {}
+  constructor(
+    private readonly recommendations: Recommendations,
+    private cache: Cache,
+    private db: Database,
+  ) {}
+  private async cached(
+    mode: string,
+    params: unknown,
+    res: Response,
+    loader: () => Promise<Results>,
+  ) {
+    const snapshot = await this.db.catalogSnapshot.findUnique({
+      where: { id: 1 },
+    });
+    if (!snapshot?.verifiedRows)
+      throw new ServiceUnavailableException("Catalogue import pending");
+    return this.cache.remember(
+      mode,
+      [RELEASE, snapshot.catalogueSha256, snapshot.preprocessingSha256, params],
+      120,
+      res,
+      loader,
+      (v) => v.version === RELEASE,
+    );
+  }
+  @Post("me")
+  @Protected()
+  @HttpCode(200)
+  @ApiOkResponse({ type: Results })
+  async me(
+    @Actor() a: Principal,
+    @Body() input: Limit,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { historyVersion } = await this.db.user.findUniqueOrThrow({
+      where: { id: a.id },
+      select: { historyVersion: true },
+    });
+    return this.cached(
+      "personal",
+      [a.id, historyVersion, input.limit],
+      res,
+      () => this.recommendations.registered(a.id, input.limit, res),
+    );
+  }
   @Post("similar")
   @HttpCode(200)
   @ApiOkResponse({ type: Results })
   @Errors(400, 404, 502, 503, 504)
   similar(@Body() input: Similar, @Res({ passthrough: true }) res: Response) {
-    return this.recommendations.run(input, res);
+    return this.cached("similar", input, res, () =>
+      this.recommendations.run(input, res),
+    );
   }
   @Post("personal")
   @HttpCode(200)

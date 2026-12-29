@@ -1,5 +1,7 @@
 import {
   Controller,
+  Res,
+  BadRequestException,
   Get,
   Module,
   Param,
@@ -7,7 +9,16 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { IsInt, IsOptional, IsString, Length, Max, Min } from "class-validator";
+import {
+  IsIn,
+  Matches,
+  IsInt,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  Min,
+} from "class-validator";
 import { Transform } from "class-transformer";
 import {
   ApiOkResponse,
@@ -16,6 +27,8 @@ import {
   ApiPropertyOptional,
 } from "@nestjs/swagger";
 import { Database, DatabaseModule } from "../database/database.module";
+import type { Response } from "express";
+import { Cache } from "../cache/cache.module";
 import { Errors } from "../common/http";
 const Integer = () =>
   Transform(({ value }) =>
@@ -23,7 +36,26 @@ const Integer = () =>
       ? Number(value)
       : NaN,
   );
-class Pagination {
+export class Pagination {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(1, 60)
+  genre?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(/^[a-z]{2,3}$/)
+  language?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Integer()
+  @IsInt()
+  @Min(1)
+  @Max(9999)
+  year?: number;
+  @ApiPropertyOptional({ enum: ["canonical", "popular", "newest"] })
+  @IsIn(["canonical", "popular", "newest"])
+  sort = "canonical";
   @ApiPropertyOptional({ description: "Literal title substring" })
   @IsOptional()
   @IsString()
@@ -50,7 +82,7 @@ class Pagination {
   @Max(50)
   limit = 12;
 }
-class Identity {
+export class Identity {
   @Integer() @IsInt() @Min(0) @Max(2147483647) id!: number;
 }
 export class MovieView {
@@ -78,10 +110,26 @@ export const select = {
 @Injectable()
 export class MoviesService {
   constructor(private readonly db: Database) {}
-  async list({ page, limit, q, after }: Pagination): Promise<Page> {
+  async list({
+    page,
+    limit,
+    q,
+    after,
+    genre,
+    language,
+    year,
+    sort,
+  }: Pagination): Promise<Page> {
+    if (after !== undefined && sort !== "canonical")
+      throw new BadRequestException("Use page for sorted results");
     const rows = await this.db.movie.findMany({
       where: {
         available: true,
+        language,
+        year,
+        ...(genre
+          ? { genres: { some: { genre: { name: genre.toLowerCase() } } } }
+          : {}),
         ...(q
           ? {
               title: {
@@ -93,7 +141,18 @@ export class MoviesService {
         ...(after !== undefined ? { canonicalId: { gt: after } } : {}),
       },
       select,
-      orderBy: { canonicalId: "asc" },
+      orderBy:
+        sort === "popular"
+          ? [
+              { popularity: { sort: "desc", nulls: "last" } },
+              { canonicalId: "asc" },
+            ]
+          : sort === "newest"
+            ? [
+                { year: { sort: "desc", nulls: "last" } },
+                { canonicalId: "asc" },
+              ]
+            : { canonicalId: "asc" },
       skip: after === undefined ? (page - 1) * limit : 0,
       take: limit + 1,
     });
@@ -103,6 +162,19 @@ export class MoviesService {
       items: rows.slice(0, limit),
       hasMore: rows.length > limit,
     };
+  }
+  async suggestions(q?: string) {
+    if (!q || q.length < 3)
+      throw new BadRequestException("Enter at least three characters");
+    return this.db.movie.findMany({
+      where: {
+        available: true,
+        title: { contains: q.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" },
+      },
+      select: { title: true, canonicalId: true, year: true },
+      orderBy: { canonicalId: "asc" },
+      take: 8,
+    });
   }
   async one(canonicalId: number): Promise<MovieView> {
     const movie = await this.db.movie.findUnique({
@@ -115,12 +187,23 @@ export class MoviesService {
 }
 @Controller("movies")
 class MoviesController {
-  constructor(private readonly movies: MoviesService) {}
+  constructor(
+    private readonly movies: MoviesService,
+    private cache: Cache,
+  ) {}
   @Get()
   @ApiOkResponse({ type: Page })
   @Errors(400, 500)
-  list(@Query() pagination: Pagination) {
-    return this.movies.list(pagination);
+  list(
+    @Query() pagination: Pagination,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.cache.remember("browse", pagination, 60, res, () =>
+      this.movies.list(pagination),
+    );
+  }
+  @Get("suggestions") suggestions(@Query() query: Pagination) {
+    return this.movies.suggestions(query.q);
   }
   @Get(":id")
   @ApiParam({
@@ -130,8 +213,10 @@ class MoviesController {
   })
   @ApiOkResponse({ type: MovieView })
   @Errors(400, 404, 500)
-  one(@Param() params: Identity) {
-    return this.movies.one(params.id);
+  one(@Param() params: Identity, @Res({ passthrough: true }) res: Response) {
+    return this.cache.remember("movie", params.id, 300, res, () =>
+      this.movies.one(params.id),
+    );
   }
 }
 @Module({

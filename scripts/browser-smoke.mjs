@@ -128,7 +128,7 @@ try {
         JSON.stringify(term) +
         ");box.dispatchEvent(new Event('input',{bubbles:true}));})()",
     );
-    await js("document.querySelector('form').requestSubmit()");
+    await js("document.querySelector('input[type=search]').form.requestSubmit()");
     await waitFor(
       () => calls.slice(start).some((c) => c.url.includes("&q=") && c.status === 200),
       "title search",
@@ -175,6 +175,52 @@ try {
       (unavailable ? "unavailable states" : "recommendation lists"),
     calls.map((c) => c.path + " " + c.status),
   );
+  if (process.argv.includes("--phase2")) {
+    const click = (label) => js("Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==="+JSON.stringify(label)+").click()");
+    const field = (name,value) => js("(()=>{const el=document.querySelector('[name='+JSON.stringify("+JSON.stringify(name)+")+']');const setter=Object.getOwnPropertyDescriptor(el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(el,"+JSON.stringify(value)+");el.dispatchEvent(new Event('input',{bubbles:true}));})()");
+    const content=(value)=>wait("document.body.innerText.includes("+JSON.stringify(value)+")");
+    const email="browser-"+crypto.randomUUID()+"@example.invalid";
+    const password=crypto.randomUUID();
+    await js("document.querySelector('section[aria-label=Account] summary').click()");
+    await click("Create an account");
+    await field("displayName","Browser acceptance");
+    await field("email",email);
+    await field("password",password);
+    await click("Register");
+    await content("Registration submitted");
+    await field("email",email);
+    await field("password",password);
+    await click("Sign in");
+    await content("My recommendations");
+    await click("My collections");
+    await content("No favorites yet");
+    await field("name","Browser list");
+    await click("Create watchlist");
+    await content("Browser list");
+    await click("Profile and preferences");
+    await wait("!!document.querySelector('[name=languages]')");
+    await field("languages","en");
+    await click("Save profile");
+    await content("Profile saved");
+    await js("Array.from(document.querySelectorAll('summary')).find(b=>b.textContent.includes('Rate, review')).click()");
+    await field("rating","4.5");
+    await click("Save rating");
+    await content("Rating saved");
+    await field("review","Browser review");
+    await click("Save review");
+    await content("Review saved");
+    await click("Add favorite");
+    await content("Favorite saved");
+    await click("Choose watchlist");
+    await content("Add to Browser list");
+    await click("Add to Browser list");
+    await content("Added to watchlist");
+    await click("My recommendations");
+    await wait("!!document.querySelector('[aria-label=\"Personal recommendations\"]')");
+    await click("Sign out");
+    await content("Sign in or create an account");
+    console.log("Phase 2 browser registration, login, mutations, personalized recommendation and logout passed");
+  }
   await send("Browser.close");
 } finally {
   socket?.close();

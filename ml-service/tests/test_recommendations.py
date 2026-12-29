@@ -125,3 +125,17 @@ def test_rejects_invalid_engine_response(running, monkeypatch):
     assert c.post(SIM, json={"movie_id": 2}).status_code == 500
     monkeypatch.setattr(probe, "recommend_similar", lambda *a, **kwargs: [dict(score=float("nan"))])
     assert c.post(SIM, json={"movie_id": 0}).status_code == 500
+
+
+def test_preferences_only_for_new_users(running, monkeypatch):
+    client, probe = running
+    calls = []
+    monkeypatch.setattr(
+        probe, "recommend_for_new_user", lambda **kw: calls.append(kw) or [], raising=False
+    )
+    payload = {"genres": ["action"], "languages": ["en"], "favorites": [0], "history": []}
+    assert client.post(PERSONAL, json=payload).status_code == 200
+    assert calls == [dict(genres=["action"], languages=["en"], favorites=[0], limit=10)]
+    payload["history"] = [dict(movie_id=0, rating=4, timestamp=1)]
+    assert client.post(PERSONAL, json=payload).status_code == 422
+    assert len(calls) == 1

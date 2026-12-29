@@ -63,6 +63,13 @@ class Interaction(Contract):
 
 class Personal(Contract):
     history: list[Interaction] = Field(max_length=500)
+    genres: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(
+        default_factory=list, max_length=12
+    )
+    languages: list[Annotated[str, Field(pattern=r"^[a-z]{2,3}$")]] = Field(
+        default_factory=list, max_length=12
+    )
+    favorites: list[MovieId] = Field(default_factory=list, max_length=50)
     limit: int = Field(10, ge=1, le=50)
 
 
@@ -245,11 +252,23 @@ def create_app(settings: Settings | None = None):
             raise HTTPException(503, "Inference unavailable")
         similar = isinstance(payload, Similar)
         ids = {payload.movie_id} if similar else {x.movie_id for x in payload.history}
+        onboarding = not similar and (payload.genres or payload.languages or payload.favorites)
+        if onboarding:
+            if payload.history:
+                raise HTTPException(422, "Onboarding requires empty history")
+            ids.update(payload.favorites)
         if any(i >= info.movies for i in ids):
             raise HTTPException(404, "Unknown canonical movie ID")
         started = perf_counter()
         if similar:
             rows = engine.recommend_similar(payload.movie_id, limit=payload.limit)
+        elif onboarding:
+            rows = engine.recommend_for_new_user(
+                genres=payload.genres,
+                languages=payload.languages,
+                favorites=payload.favorites,
+                limit=payload.limit,
+            )
         else:
             rows = engine.recommend_for_user(
                 [x.model_dump() for x in payload.history], limit=payload.limit
