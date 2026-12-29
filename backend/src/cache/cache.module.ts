@@ -109,7 +109,8 @@ export class RateLimit implements CanActivate {
     const req = ctx.switchToHttp().getRequest<Request>();
     const path = String(req.route.path).toLowerCase();
     if (path.includes("/health/")) return true;
-    const sensitive = path.includes("/auth/");
+    const sensitive =
+      path.includes("/auth/") && !path.endsWith("/reset-availability");
     const group = sensitive
       ? "auth"
       : path.includes("/recommendations")

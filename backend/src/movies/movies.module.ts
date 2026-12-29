@@ -42,6 +42,13 @@ export class Pagination {
   @IsString()
   @Length(1, 60)
   genre?: string;
+  @ApiPropertyOptional({ minimum: 0, maximum: 10 })
+  @IsOptional()
+  @Integer()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  ratingMin?: number;
   @ApiPropertyOptional()
   @IsOptional()
   @Matches(/^[a-z]{2,3}$/)
@@ -92,6 +99,19 @@ export class MovieView {
   @ApiProperty({ type: String, nullable: true }) language!: string | null;
   @ApiProperty({ type: String, nullable: true }) overview!: string | null;
   @ApiProperty() isIndian!: boolean;
+  @ApiPropertyOptional({ type: String, nullable: true }) posterPath?:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) backdropPath?:
+    string | null;
+}
+class MovieDetail extends MovieView {
+  @ApiPropertyOptional({ type: String, nullable: true, format: "date-time" })
+  releaseDate?: Date | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) runtimeMinutes?:
+    number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) ratingMean?:
+    number | null;
+  @ApiProperty({ type: [String] }) genres!: string[];
 }
 class Page {
   @ApiProperty({ type: [MovieView] }) items!: MovieView[];
@@ -106,6 +126,8 @@ export const select = {
   language: true,
   overview: true,
   isIndian: true,
+  posterPath: true,
+  backdropPath: true,
 } as const;
 @Injectable()
 export class MoviesService {
@@ -116,6 +138,7 @@ export class MoviesService {
     q,
     after,
     genre,
+    ratingMin,
     language,
     year,
     sort,
@@ -127,6 +150,7 @@ export class MoviesService {
         available: true,
         language,
         year,
+        ...(ratingMin === undefined ? {} : { ratingMean: { gte: ratingMin } }),
         ...(genre
           ? { genres: { some: { genre: { name: genre.toLowerCase() } } } }
           : {}),
@@ -150,6 +174,7 @@ export class MoviesService {
           : sort === "newest"
             ? [
                 { year: { sort: "desc", nulls: "last" } },
+                { releaseDate: { sort: "desc", nulls: "last" } },
                 { canonicalId: "asc" },
               ]
             : { canonicalId: "asc" },
@@ -176,13 +201,27 @@ export class MoviesService {
       take: 8,
     });
   }
-  async one(canonicalId: number): Promise<MovieView> {
+  async genres() {
+    const rows = await this.db.genre.findMany({
+      orderBy: { name: "asc" },
+      take: 100,
+      select: { name: true },
+    });
+    return rows.map((g) => g.name);
+  }
+  async one(canonicalId: number): Promise<MovieDetail> {
     const movie = await this.db.movie.findUnique({
       where: { canonicalId, available: true },
-      select,
+      select: {
+        ...select,
+        releaseDate: true,
+        runtimeMinutes: true,
+        ratingMean: true,
+        genres: { select: { genre: { select: { name: true } } } },
+      },
     });
     if (!movie) throw new NotFoundException("Movie unavailable");
-    return movie;
+    return { ...movie, genres: movie.genres.map((g) => g.genre.name).sort() };
   }
 }
 @Controller("movies")
@@ -198,8 +237,15 @@ class MoviesController {
     @Query() pagination: Pagination,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.cache.remember("browse", pagination, 60, res, () =>
+    return this.cache.remember("browse-with-art", pagination, 60, res, () =>
       this.movies.list(pagination),
+    );
+  }
+  @Get("genres")
+  @ApiOkResponse({ type: [String] })
+  genres(@Res({ passthrough: true }) res: Response) {
+    return this.cache.remember("genres", {}, 300, res, () =>
+      this.movies.genres(),
     );
   }
   @Get("suggestions") suggestions(@Query() query: Pagination) {
@@ -211,10 +257,10 @@ class MoviesController {
     schema: { type: "integer", minimum: 0, maximum: 2147483647 },
     description: "Canonical ML movie ID",
   })
-  @ApiOkResponse({ type: MovieView })
+  @ApiOkResponse({ type: MovieDetail })
   @Errors(400, 404, 500)
   one(@Param() params: Identity, @Res({ passthrough: true }) res: Response) {
-    return this.cache.remember("movie", params.id, 300, res, () =>
+    return this.cache.remember("movie-detail", params.id, 300, res, () =>
       this.movies.one(params.id),
     );
   }

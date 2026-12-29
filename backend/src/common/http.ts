@@ -43,11 +43,15 @@ class ErrorsFilter implements ExceptionFilter {
         ? response.message
         : response;
     const message =
-      statusCode >= 500 && statusCode !== 503
-        ? "Internal server error"
-        : Array.isArray(detail)
-          ? detail.join("; ")
-          : String(detail ?? "Service unavailable");
+      statusCode === 504
+        ? "Recommendation service timed out"
+        : statusCode === 502
+          ? "Invalid recommendation response"
+          : statusCode >= 500 && statusCode !== 503
+            ? "Internal server error"
+            : Array.isArray(detail)
+              ? detail.join("; ")
+              : String(detail ?? "Service unavailable");
     res
       .status(statusCode)
       .json({ statusCode, message, requestId: res.getHeader("x-request-id") });

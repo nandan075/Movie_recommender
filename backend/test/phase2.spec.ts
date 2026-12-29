@@ -405,7 +405,11 @@ test("worker deduplicates, backs off and recovers a failed maintenance job", asy
   const wait = async (state: string) => {
     for (let i = 0; i < 120; i++) {
       const job = await queue.getJob("cleanup-" + key);
-      if (job && (await job.getState()) === state) return job;
+      if (job && (await job.getState()) === state) {
+        // The state read can observe a transition after getJob captured its fields.
+        const current = await queue.getJob("cleanup-" + key);
+        if (current) return current;
+      }
       await new Promise((r) => setTimeout(r, 80));
     }
     throw Error("did not enter " + state);
