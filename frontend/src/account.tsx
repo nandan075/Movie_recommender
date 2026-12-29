@@ -1,6 +1,8 @@
 import {
   createContext,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -18,6 +20,8 @@ type List = { id: string; name: string; isPublic: boolean };
 type Saved = { movie: { title: string; canonicalId: number }; value?: string };
 const Auth = createContext<{
   signedIn: boolean;
+  checking: boolean;
+  forget: () => void;
   call: typeof send;
   login: (body: object) => Promise<void>;
   logout: () => Promise<void>;
@@ -30,7 +34,9 @@ async function request(path: string, init: RequestInit, token: string) {
   const response = await fetch(apiBase() + path, {
     ...init,
     credentials: "include",
-    signal: AbortSignal.timeout(10000),
+    signal: init.signal
+      ? AbortSignal.any([init.signal, AbortSignal.timeout(10000)])
+      : AbortSignal.timeout(10000),
     headers: {
       ...(init.body ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: "Bearer " + token } : {}),
@@ -76,21 +82,60 @@ async function send<T = void>(
     return request(path, init, access);
   }
 }
-const json = (method: string, body: object): RequestInit => ({
+export const json = (method: string, body: object): RequestInit => ({
   method,
   body: JSON.stringify(body),
 });
-export function Accounts({ children }: { children: ReactNode }) {
+const marker = "cinematch-session";
+export function Accounts({
+  children,
+  autoRestore = false,
+}: {
+  children: ReactNode;
+  autoRestore?: boolean;
+}) {
   const [signedIn, setSignedIn] = useState(Boolean(access));
+  const [checking, setChecking] = useState(
+    () => autoRestore && !access && sessionStorage.getItem(marker) === "1",
+  );
+  useEffect(() => {
+    if (!checking) return;
+    let active = true;
+    void refresh()
+      .then(
+        () => {
+          if (active) setSignedIn(Boolean(access));
+        },
+        (e) => {
+          if ((e as { status?: number }).status === 401)
+            sessionStorage.removeItem(marker);
+        },
+      )
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [checking]);
+  const forget = () => {
+    access = "";
+    sessionStorage.removeItem(marker);
+    setSignedIn(false);
+  };
+
   return (
     <Auth.Provider
       value={{
         signedIn,
+        checking,
+        forget,
         call: async (path, init) => {
           try {
             return await send(path, init);
           } finally {
             setSignedIn(Boolean(access));
+            if (!access) sessionStorage.removeItem(marker);
           }
         },
         login: async (body) => {
@@ -100,15 +145,16 @@ export function Accounts({ children }: { children: ReactNode }) {
             "",
           );
           access = s.accessToken;
+          sessionStorage.setItem(marker, "1");
           setSignedIn(true);
         },
         logout: async () => {
           await send("/auth/logout", { method: "POST" });
-          access = "";
-          setSignedIn(false);
+          forget();
         },
         restore: async () => {
           await refresh();
+          sessionStorage.setItem(marker, "1");
           setSignedIn(true);
         },
       }}
@@ -117,13 +163,16 @@ export function Accounts({ children }: { children: ReactNode }) {
     </Auth.Provider>
   );
 }
-function useSession() {
+export function useSession() {
   return useContext(Auth)!;
 }
-function useAction() {
+export function useAction() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
   const run = async (fn: () => Promise<void>) => {
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     setMessage("");
     try {
@@ -131,12 +180,13 @@ function useAction() {
     } catch (error) {
       setMessage((error as Error).message);
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   };
   return { message, setMessage, busy, run };
 }
-function strings(value: FormDataEntryValue | null) {
+export function strings(value: FormDataEntryValue | null) {
   return String(value ?? "")
     .split(",")
     .map((s) => s.trim())
@@ -415,12 +465,18 @@ export function AccountPanel() {
     </section>
   );
 }
-export function MovieActions({ id }: { id: number }) {
+export function MovieActions({
+  id,
+  onChange,
+}: {
+  id: number;
+  onChange?: () => void;
+}) {
   const auth = useSession();
   if (!auth.signedIn) return null;
-  return <EditMovie id={id} />;
+  return <EditMovie id={id} onChange={onChange} />;
 }
-function EditMovie({ id }: { id: number }) {
+function EditMovie({ id, onChange }: { id: number; onChange?: () => void }) {
   const auth = useSession(),
     { busy, message, setMessage, run } = useAction();
   const [lists, setLists] = useState<List[]>([]);
@@ -430,6 +486,7 @@ function EditMovie({ id }: { id: number }) {
     void run(async () => {
       await auth.call(path, init);
       setMessage(note);
+      onChange?.();
     });
   }
   return (
