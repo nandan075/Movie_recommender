@@ -1,0 +1,19 @@
+# Local-only production demonstration. Use alongside the production overlay.
+services:
+  proxy:
+    networks:
+      web:
+        ipv4_address: 172.29.25.10
+  backend:
+    depends_on:
+      ml:
+        condition: service_healthy
+    environment:
+      TRUSTED_PROXY: 172.29.25.10
+networks:
+  default:
+    internal: true
+  web:
+    ipam:
+      config: !override
+        - subnet: 172.29.25.0/24

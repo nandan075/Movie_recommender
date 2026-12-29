@@ -59,6 +59,7 @@ coverage/
 
 # Local runtime and database files
 !.env.production.example
+!.env.demo.example
 *.log
 *.dump
 *.sql.gz
