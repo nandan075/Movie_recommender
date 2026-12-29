@@ -1,6 +1,7 @@
 """Validate Phase 2 workflows through real HTTP. Uses a new local test account."""
 
 import os
+import re
 import ssl
 from uuid import uuid4
 
@@ -17,7 +18,13 @@ def run(client):
         require(
             response.status_code == status, f"{path}: {response.status_code}, expected {status}"
         )
-        require(response.headers.get("X-Request-ID") == headers["X-Request-ID"], "Lost request ID")
+        echoed = response.headers.get("X-Request-ID", "")
+        if os.getenv("CINEMATCH_EDGE_IDS") == "1":
+            require(re.fullmatch("[a-f0-9]{32}", echoed), "Missing generated edge request ID")
+        else:
+            require(echoed == headers["X-Request-ID"], "Lost request ID")
+        if status >= 400:
+            require(response.json()["requestId"] == echoed, "Error correlation mismatch")
         return response
 
     credentials = {"email": f"phase2-{uuid4().hex}@example.invalid", "password": uuid4().hex}

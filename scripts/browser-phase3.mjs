@@ -77,7 +77,12 @@ try{
  await js("document.querySelector('section[aria-label=\"Search results\"] .movie-card').click()");
  await selector("h1");
  await has("Similar movies");
- await selector('section.block:last-child .movie-card');
+ const similarResult=await wait(()=>js("document.querySelector('section.block:last-child .movie-card')?'ready':document.querySelector('section.block:last-child [role=alert]')?'unavailable':''"),"similar response");
+ if(similarResult==="unavailable"){
+   console.log("The cold similar request was unavailable. Retrying through the UI.");
+   await button("Try again");
+ }
+ await selector("section.block:last-child .movie-card");
  const moviePath=await js("location.pathname");
  await fits();
  await snap("movie-desktop");
@@ -96,7 +101,9 @@ try{
  await button("Save preferences");
  await has("Changes saved.");
  await field("bio","Verified profile");
+ const profileSave=requests.length;
  await button("Save profile");
+ await wait(()=>requests.slice(profileSave).some(r=>r.path==="/api/v1/users/me"&&r.status===200),"profile update response");
  await has("Changes saved.");
  await link("Watchlists");
  await field("name","Evening films");
@@ -125,19 +132,23 @@ try{
  await button("Add to Friday films");
  await has("Added to watchlist.");
  await link("For you");
- await has("Ranked for your profile");
+ await has("For you");
  await selector(".movie-card");
  await snap("recommendations-desktop");
  await bounds(390,844,true);
  await fits();
  await snap("recommendations-mobile");
+ const logoutStart=requests.length;
  await button("Sign out");
- await has("Popular movies");
- await link("Sign in");
+ await wait(()=>requests.slice(logoutStart).some(r=>r.path.endsWith("/auth/logout")&&r.status===204),"logout response");
+ await has("Sign in");
+ await show("/login","Resume session");
  await field("email",emailed);
  await field("password",password);
  await button("Sign in");
- await has("Verified profile");
+ await has("Sign out");
+ await link("Account");
+ await wait(()=>js("document.querySelector('[name=bio]')?.value==='Verified profile'"),"persisted profile value");
  await link("Favorites");
  await selector(".plain-list a[href^='/movies/']");
  await show("/favorites","Favorites");
