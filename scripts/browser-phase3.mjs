@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const chrome = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const origin = process.env.UI_URL || "http://localhost:5173";
-const output = resolve("artifacts/phase3-screenshots");
+const output = resolve(process.env.CINEMATCH_SCREENSHOTS ?? "artifacts/phase3-screenshots");
 await mkdir(output, { recursive: true });
 const profile = await mkdtemp(resolve("artifacts/phase3-chrome-"));
 const args = ["--headless=new", "--remote-debugging-port=0", "--disable-background-networking", "--disable-gpu", "--no-first-run", "--renderer-process-limit=2", "--user-data-dir="+profile, "about:blank"];
@@ -61,7 +61,10 @@ try{
  await send("Network.enable");
  await send("Page.enable");
  // Screenshots exercise the artwork fallback and avoid embedding third-party images.
- if(!process.argv.includes("--allow-remote-art"))await send("Network.setBlockedURLs",{urls:["https://image.tmdb.org/*"]});
+ const blockedAssets=process.argv.includes("--allow-remote-art")?[]:["https://image.tmdb.org/*"];
+ const verifyRetry=process.argv.includes("--verify-retry");
+ const blocked=verifyRetry?[...blockedAssets,"*/api/v1/recommendations/similar"]:blockedAssets;
+ if(blocked.length)await send("Network.setBlockedURLs",{urls:blocked});
  await bounds(1360,900,false);
  await show("/","Popular movies");
  await selector("a.movie-card");
@@ -78,8 +81,10 @@ try{
  await selector("h1");
  await has("Similar movies");
  const similarResult=await wait(()=>js("document.querySelector('section.block:last-child .movie-card')?'ready':document.querySelector('section.block:last-child [role=alert]')?'unavailable':''"),"similar response");
+ if(verifyRetry&&similarResult!=="unavailable")throw Error("Expected the blocked recommendation to show an error");
  if(similarResult==="unavailable"){
-   console.log("The cold similar request was unavailable. Retrying through the UI.");
+   if(verifyRetry)await send("Network.setBlockedURLs",{urls:blockedAssets});
+   console.log(verifyRetry?"Browser error state verified. Retrying through the UI.":"The cold similar request was unavailable. Retrying through the UI.");
    await button("Try again");
  }
  await selector("section.block:last-child .movie-card");

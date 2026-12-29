@@ -4,7 +4,7 @@ access_log /var/log/nginx/access.log cinematch;
 server {
     listen 80 default_server;
     server_name ${CM_HOST};
-    return 308 https://${CM_HOST}$request_uri;
+    return 308 https://${CM_HOST}${CM_HTTPS_SUFFIX}$request_uri;
 }
 server {
     listen 443 ssl default_server;

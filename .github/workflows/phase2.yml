@@ -2,7 +2,7 @@ name: CineMatch application checks
 on:
   pull_request:
   push:
-    branches: [feature/phase2-backend-development, feature/phase3-frontend-production-readiness]
+    branches: [feature/phase2-backend-development, feature/phase3-frontend-production-readiness, feature/phase4-zero-cost-deployment]
 permissions:
   contents: read
 jobs:
@@ -32,6 +32,12 @@ jobs:
       MPLBACKEND: Agg
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify the frozen model source
+        run: |
+          git rev-parse --verify 'refs/tags/v0.3.0-phase3^{commit}'
+          git diff --exit-code refs/tags/v0.3.0-phase3 -- notebooks src ml-service configs tools/build_notebooks.py scripts/release08.py
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -67,11 +73,23 @@ jobs:
       TLS_DIR: /tmp/cinematch-ci-tls
     steps:
       - uses: actions/checkout@v4
+      - run: bash -n scripts/demo.sh && bash -n scripts/demo_backup.sh
       - run: docker compose config --quiet
       - run: |
           mkdir -p "$TLS_DIR"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
             -keyout "$TLS_DIR/privkey.pem" -out "$TLS_DIR/fullchain.pem"
           docker compose -f docker-compose.yml -f infrastructure/compose.production.yml config --quiet
+          cp .env.demo.example "$RUNNER_TEMP/cinematch.env"
+          {
+            printf '\nPOSTGRES_PASSWORD=%s\nJWT_SECRET=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)"
+            printf 'TLS_DIR=%s\nARTIFACT_DIR=%s\n' "$TLS_DIR" "$RUNNER_TEMP/catalogue"
+          } >> "$RUNNER_TEMP/cinematch.env"
+          (
+            unset POSTGRES_PASSWORD JWT_SECRET CM_HOST ALLOWED_ORIGINS TLS_DIR
+            docker compose --env-file "$RUNNER_TEMP/cinematch.env" -p cinematch-phase4 \
+              -f docker-compose.yml -f infrastructure/compose.production.yml -f infrastructure/compose.demo.yml \
+              config --format json | python3 scripts/demo_config.py
+          )
           docker compose -f docker-compose.yml -f infrastructure/compose.production.yml run --rm --no-deps proxy nginx -t
       - run: docker compose -f docker-compose.yml -f infrastructure/compose.production.yml build

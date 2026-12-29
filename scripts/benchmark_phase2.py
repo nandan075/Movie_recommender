@@ -14,7 +14,7 @@ from benchmark import percentiles
 VERSION = "cinematch-08-ecc3331475380f9d"
 
 
-def run(output):
+def run(output, extended=False):
     api = os.environ["VITE_API_BASE_URL"].rstrip("/")
     credentials = {"email": os.environ["BENCH_EMAIL"], "password": os.environ["BENCH_PASSWORD"]}
     timings = {}
@@ -112,6 +112,41 @@ def run(output):
         body = {"limit": 10}
         sample("personal_cold", "POST", "/recommendations/me", 1, body=body, headers=headers)
         sample("personal_warm", "POST", "/recommendations/me", 40, 4, body=body, headers=headers)
+        if extended:
+            sample("browse", "GET", "/movies?sort=popular", 40, 4)
+            workloads = [
+                ("GET", "/movies?sort=popular", None),
+                ("GET", "/movies?q=interstellar", None),
+                ("GET", "/movies/123", None),
+                ("POST", "/recommendations/me", body),
+            ]
+
+            def mixed(index):
+                method, path, payload = workloads[index % len(workloads)]
+                start = time.perf_counter()
+                try:
+                    response = client.request(method, path, json=payload, headers=headers)
+                except httpx.HTTPError:
+                    return (time.perf_counter() - start) * 1000, 0, ""
+                return (
+                    (time.perf_counter() - start) * 1000,
+                    response.status_code,
+                    response.headers.get("X-Cache"),
+                )
+
+            start = time.perf_counter()
+            with ThreadPoolExecutor(4) as pool:
+                rows = list(pool.map(mixed, range(80)))
+            errors = sum(status != 200 for _, status, _ in rows)
+            timings["mixed"] = {
+                **percentiles([ms for ms, _, _ in rows]),
+                "errors": errors,
+                "requests": len(rows),
+                "clients": 4,
+                "rps": round((len(rows) - errors) / (time.perf_counter() - start), 2),
+                "cache_hits": sum(cache == "HIT" for _, _, cache in rows),
+                "cache_misses": sum(cache == "MISS" for _, _, cache in rows),
+            }
         result = client.post("/recommendations/me", json=body, headers=headers).raise_for_status()
         assert result.json()["version"] == VERSION
         client.delete("/users/me", headers=headers).raise_for_status()
@@ -124,4 +159,6 @@ def run(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
-    run(parser.parse_args().output)
+    parser.add_argument("--extended", action="store_true", help="Include browse and mixed activity")
+    args = parser.parse_args()
+    run(args.output, extended=args.extended)
