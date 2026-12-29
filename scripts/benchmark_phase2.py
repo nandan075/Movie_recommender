@@ -113,9 +113,9 @@ def run(output, extended=False):
         sample("personal_cold", "POST", "/recommendations/me", 1, body=body, headers=headers)
         sample("personal_warm", "POST", "/recommendations/me", 40, 4, body=body, headers=headers)
         if extended:
-            sample("browse", "GET", "/movies?sort=popularity", 40, 4)
+            sample("browse", "GET", "/movies?sort=popular", 40, 4)
             workloads = [
-                ("GET", "/movies?sort=popularity", None),
+                ("GET", "/movies?sort=popular", None),
                 ("GET", "/movies?q=interstellar", None),
                 ("GET", "/movies/123", None),
                 ("POST", "/recommendations/me", body),
@@ -124,7 +124,10 @@ def run(output, extended=False):
             def mixed(index):
                 method, path, payload = workloads[index % len(workloads)]
                 start = time.perf_counter()
-                response = client.request(method, path, json=payload, headers=headers)
+                try:
+                    response = client.request(method, path, json=payload, headers=headers)
+                except httpx.HTTPError:
+                    return (time.perf_counter() - start) * 1000, 0, ""
                 return (
                     (time.perf_counter() - start) * 1000,
                     response.status_code,
@@ -156,4 +159,6 @@ def run(output, extended=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
-    run(parser.parse_args().output)
+    parser.add_argument("--extended", action="store_true", help="Include browse and mixed activity")
+    args = parser.parse_args()
+    run(args.output, extended=args.extended)
