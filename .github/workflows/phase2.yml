@@ -1,8 +1,8 @@
-name: Phase 2 checks
+name: CineMatch application checks
 on:
   pull_request:
   push:
-    branches: [feature/phase2-backend-development]
+    branches: [feature/phase2-backend-development, feature/phase3-frontend-production-readiness]
 permissions:
   contents: read
 jobs:
@@ -49,6 +49,10 @@ jobs:
           python -m pip install -r requirements.txt -r ml-service/requirements.txt ruff
       - run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - run: python -m pytest tests -q --basetemp artifacts/ci-fixture
+      - run: npm exec -- prisma validate
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://fixture:fixture-ci@127.0.0.1:55439/cinematch_test
       - run: python scripts/check.py
       - run: npm audit --prefix backend
       - run: npm audit --prefix frontend
@@ -58,7 +62,16 @@ jobs:
     env:
       JWT_SECRET: fixture-ci-documentation-only-key-not-for-deployment
       POSTGRES_PASSWORD: fixture-ci
+      CM_HOST: localhost
+      ALLOWED_ORIGINS: https://localhost
+      TLS_DIR: /tmp/cinematch-ci-tls
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
-      - run: docker compose build
+      - run: |
+          mkdir -p "$TLS_DIR"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -keyout "$TLS_DIR/privkey.pem" -out "$TLS_DIR/fullchain.pem"
+          docker compose -f docker-compose.yml -f infrastructure/compose.production.yml config --quiet
+          docker compose -f docker-compose.yml -f infrastructure/compose.production.yml run --rm --no-deps proxy nginx -t
+      - run: docker compose -f docker-compose.yml -f infrastructure/compose.production.yml build

@@ -52,6 +52,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-log}
       ML_SERVICE_URL: http://ml:8000
       ML_TIMEOUT_MS: ${ML_TIMEOUT_MS:-2500}
+      ML_INFLIGHT_MAX: ${ML_INFLIGHT_MAX:-3}
       MAX_TOP_K: ${MAX_TOP_K:-50}
       PORT: 3000
     command: ["sh","-c","npm run migrate && exec node dist/main.js"]

@@ -105,17 +105,28 @@ type Mode = "personal" | "similar";
 
 @Injectable()
 export class InferenceClient {
+  private active = 0;
   constructor(private readonly env: ConfigService) {}
   async predict(mode: Mode, payload: object, requestId: string) {
+    if (this.active >= this.env.getOrThrow<number>("ML_INFLIGHT_MAX"))
+      throw new ServiceUnavailableException("Inference busy");
+    this.active++;
+    try {
+      return await this.request(mode, payload, requestId);
+    } finally {
+      this.active--;
+    }
+  }
+  private async request(mode: Mode, payload: object, requestId: string) {
     const endpoint = new URL(
       "/recommendations/" + mode,
       this.env.getOrThrow<string>("ML_SERVICE_URL"),
     );
     const timeout = this.env.getOrThrow<number>("ML_TIMEOUT_MS");
+    const signal = AbortSignal.timeout(timeout);
     // Both operations are read-only. Never duplicate an expensive timed-out prediction.
     for (let attempt = 1; attempt <= 2; attempt++) {
       const started = performance.now();
-      const signal = AbortSignal.timeout(timeout);
       let status = 0;
       try {
         const r = await fetch(endpoint, {
@@ -131,7 +142,8 @@ export class InferenceClient {
         status = r.status;
         if (!r.ok) {
           await r.body?.cancel();
-          if (attempt === 1 && [502, 504].includes(status)) continue;
+          if (attempt === 1 && status === 502) continue;
+          if (status === 504) throw new GatewayTimeoutException();
           if (status === 404) throw new NotFoundException("Unknown movie");
           if (status === 422)
             throw new BadRequestException("Invalid recommendation request");
@@ -141,7 +153,23 @@ export class InferenceClient {
             );
           throw new BadGatewayException();
         }
-        const raw = await r.text();
+        const reader = r.body?.getReader();
+        const decoder = new TextDecoder();
+        let bytes = 0;
+        let raw = "";
+        if (reader) {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            bytes += value.length;
+            if (bytes > 256 * 1024) {
+              await reader.cancel();
+              throw new BadGatewayException();
+            }
+            raw += decoder.decode(value, { stream: true });
+          }
+          raw += decoder.decode();
+        }
         status = 502;
         const data = ranked.parse(JSON.parse(raw));
         const elapsed = performance.now() - started;

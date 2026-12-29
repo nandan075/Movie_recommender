@@ -143,6 +143,10 @@ class AuthController {
     await this.service.revoke(a.id);
     res.clearCookie("cm_refresh", this.cookie);
   }
+  @Get("reset-availability")
+  resetAvailability() {
+    return { enabled: Boolean(this.env.get("DEV_MAIL_DIR")) };
+  }
   @Post("forgot-password")
   @HttpCode(202)
   forgot(@Body() b: Email) {

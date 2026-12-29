@@ -4,8 +4,27 @@
 
 - Model development and Phase 1 are closed.
 - Phase 2 is closed at `v0.2.0-phase2`. [Closure report](docs/phase2_closure_report.md)
-- Phase 3 covers the frontend and production preparation.
+- The Phase 3 frontend and production preparation are submitted for review.
 - Phase 4 covers cloud deployment, verification and public release.
+
+## Phase 3 application
+
+CineMatch combines semantic retrieval, collaborative filtering and hybrid ranking to help users discover movies through the full PostgreSQL catalogue. Browse the catalogue or create an account for ratings, reviews, collections and member recommendations. The interface includes title suggestions, filters, movie metadata and resilient artwork fallbacks.
+
+```mermaid
+flowchart LR
+  Browser[React and TypeScript] --> Proxy[Nginx HTTPS]
+  Proxy --> API[NestJS and Prisma]
+  API --> PG[(PostgreSQL)]
+  API --> Redis[(Redis and BullMQ)]
+  API --> Engine[FastAPI and Notebook 08]
+```
+
+![CineMatch homepage](docs/phase3-screenshots/home-desktop.png)
+
+See the [movie detail screenshot](docs/phase3-screenshots/movie-desktop.png) and [mobile recommendations](docs/phase3-screenshots/recommendations-mobile.png). Captures use the artwork fallback. The [frontend design](docs/phase3_frontend_design.md) covers the account, catalogue and discovery routes.
+
+For local startup use the [Phase 2 environment guide](docs/phase2_deployment_guide.md) and the local Compose file. For same-origin HTTPS and environment settings use [production readiness](docs/phase3_production_readiness.md), [.env.production.example](.env.production.example) and the [Phase 4 runbook](docs/phase4_deployment_plan.md). Fixtures and browser checks are documented in the [test report](docs/phase3_testing_report.md). The [Phase 3 completion report](docs/phase3_completion_report.md) records acceptance and local resource limits. Production email is disabled and the target host still needs a capacity test.
 
 ## Phase 2 backend
 

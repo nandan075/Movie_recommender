@@ -58,6 +58,7 @@ coverage/
 .vite/
 
 # Local runtime and database files
+!.env.production.example
 *.log
 *.dump
 *.sql.gz

@@ -9,6 +9,7 @@ const schema = z.object({
     .url({ protocol: /^https?$/ })
     .default("http://localhost:8000"),
   ML_TIMEOUT_MS: z.coerce.number().int().min(50).max(30000).default(2500),
+  ML_INFLIGHT_MAX: z.coerce.number().int().min(1).max(16).default(3),
   MAX_TOP_K: z.coerce.number().int().min(1).max(50).default(50),
   ALLOWED_ORIGINS: z
     .string()
@@ -36,10 +37,13 @@ export function validate(env: Record<string, unknown>) {
     config.NODE_ENV === "production" &&
     (config.COOKIE_SECURE !== "true" ||
       config.DEV_MAIL_DIR ||
+      /^(?:example|fixture|replace|change|placeholder)/i.test(
+        config.JWT_SECRET,
+      ) ||
       config.ALLOWED_ORIGINS.some((origin) => !origin.startsWith("https://")))
   )
     throw new Error(
-      "Production requires HTTPS and secure cookies with development mail disabled",
+      "Production requires HTTPS origins, secure cookies and a private JWT secret. Disable development mail.",
     );
   return config;
 }

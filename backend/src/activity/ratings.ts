@@ -85,6 +85,21 @@ export class RatingsController {
         (await tx.rating.deleteMany({ where: { userId, movieId } })).count > 0,
     );
   }
+  @Protected()
+  @Get("users/me/reviews")
+  ownReviews(@Actor() a: Principal, @Query() w: Window) {
+    return this.db.review.findMany({
+      where: { userId: a.id },
+      select: {
+        movie: { select: summary },
+        content: true,
+        visibility: true,
+        updatedAt: true,
+      },
+      ...bounds(w),
+      orderBy: [{ updatedAt: "desc" }, { movieId: "asc" }],
+    });
+  }
   @Get("movies/:id/reviews")
   async reviews(@Param() { id }: Identity, @Query() w: Window) {
     return this.db.review.findMany({

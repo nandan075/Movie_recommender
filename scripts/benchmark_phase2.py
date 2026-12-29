@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import ssl
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -17,7 +18,9 @@ def run(output):
     api = os.environ["VITE_API_BASE_URL"].rstrip("/")
     credentials = {"email": os.environ["BENCH_EMAIL"], "password": os.environ["BENCH_PASSWORD"]}
     timings = {}
-    with httpx.Client(base_url=api, timeout=15, trust_env=False) as client:
+    ca = os.getenv("CINEMATCH_CA")
+    verify = ssl.create_default_context(cafile=ca) if ca else True
+    with httpx.Client(base_url=api, timeout=15, trust_env=False, verify=verify) as client:
 
         def sample(name, method, path, count, concurrent=1, body=None, headers=None, status=200):
             def once(_):
@@ -54,6 +57,21 @@ def run(output):
         sample("search_warm", "GET", "/movies?q=interstellar", 40, 4)
         sample("movie_miss_first", "GET", "/movies/123", 1)
         sample("movie_repeated", "GET", "/movies/123", 40, 4)
+        sample(
+            "similar_first",
+            "POST",
+            "/recommendations/similar",
+            1,
+            body={"canonicalId": 300123, "limit": 6},
+        )
+        sample(
+            "similar_repeat",
+            "POST",
+            "/recommendations/similar",
+            20,
+            4,
+            body={"canonicalId": 300123, "limit": 6},
+        )
         sample("movie_distinct", "GET", "/movies/{i}", 20)
         sample(
             "rating_write",
