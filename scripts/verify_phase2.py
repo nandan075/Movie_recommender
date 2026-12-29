@@ -1,6 +1,7 @@
 """Validate Phase 2 workflows through real HTTP. Uses a new local test account."""
 
 import os
+import ssl
 from uuid import uuid4
 
 import httpx
@@ -72,5 +73,9 @@ def run(client):
 
 
 if __name__ == "__main__":
-    with httpx.Client(base_url=os.environ["VITE_API_BASE_URL"], timeout=15, trust_env=False) as api:
+    ca = os.getenv("CINEMATCH_CA")
+    verify = ssl.create_default_context(cafile=ca) if ca else True
+    with httpx.Client(
+        base_url=os.environ["VITE_API_BASE_URL"], timeout=15, trust_env=False, verify=verify
+    ) as api:
         run(api)
