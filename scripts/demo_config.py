@@ -41,6 +41,8 @@ def validate(config, *, check_files=False):
     if host != "localhost":
         raise InvalidDemo("The local launcher requires CM_HOST=localhost")
     port = int(ports[443]["published"])
+    if edge["environment"].get("CM_HTTPS_SUFFIX") != f":{port}":
+        raise InvalidDemo("The proxy redirect must use the published HTTPS port")
     origin = f"https://{host}" if port == 443 else f"https://{host}:{port}"
     backend = services["backend"]["environment"]
     if (

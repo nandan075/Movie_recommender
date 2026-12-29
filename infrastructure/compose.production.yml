@@ -5,6 +5,7 @@ services:
     image: nginx:alpine
     environment:
       CM_HOST: ${CM_HOST:?set the production hostname}
+      CM_HTTPS_SUFFIX: ""
       NGINX_ENVSUBST_FILTER: "^CM_"
     volumes:
       - ./infrastructure/nginx/cinematch.conf.template:/etc/nginx/templates/default.conf.template:ro

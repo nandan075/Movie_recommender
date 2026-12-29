@@ -17,7 +17,7 @@ def config():
         "networks": {"default": {"internal": True}},
         "services": {
             "proxy": {
-                "environment": {"CM_HOST": "localhost"},
+                "environment": {"CM_HOST": "localhost", "CM_HTTPS_SUFFIX": ":8443"},
                 "ports": [
                     {"target": 80, "host_ip": "127.0.0.1", "published": "8080"},
                     {"target": 443, "host_ip": "127.0.0.1", "published": "8443"},
@@ -63,6 +63,7 @@ def test_same_origin(config):
     "path, value",
     [
         (("proxy", "ports", 1, "host_ip"), "0.0.0.0"),
+        (("proxy", "environment", "CM_HTTPS_SUFFIX"), ""),
         (("ml", "ports"), [{"target": 8000}]),
         (("backend", "environment", "ALLOWED_ORIGINS"), "https://other.example"),
         (("backend", "environment", "COOKIE_SECURE"), "false"),
