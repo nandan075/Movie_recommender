@@ -2,7 +2,7 @@
 
 [Standalone notebook](../notebooks/09_cold_start_optimization.ipynb) · [Inference API](inference_api.md) · [08 assembly](deployment_preparation.md)
 
-**Status** — Local fixture verification complete. Full Kaggle evaluation and independent release review are pending. The application continues to load Notebook 08.
+**Status** — The supplied full Kaggle output reports `complete` with `smoke=false`. All 18 listed files match their saved sizes and SHA-256 values. Its manifest SHA-256 is `3fed829c4e318b6ac520f231f264194545dfef97fecb1a7bbdaced4e8da0d6de`. Both policies retained `baseline08`. The held-out movie and personalized NDCG@10 values were 0.075294 and 0.214135, with no relevant cold hits in the top ten. Independent confirmation on fresh data remains pending. The standalone package loads Notebook 08.
 
 ## What failed in Notebook 08
 
@@ -45,7 +45,7 @@ CONFIG["input_overrides"] = {
 ```
 
 3. For a short check set `CONFIG["smoke"] = True` and choose a different `work_root`. Smoke uses at most 24 queries per split and mode, 30 training queries per mode and 60 bootstrap draws. Full input verification and engine loading still apply. Smoke runs cannot promote a challenger.
-4. For the experiment leave `smoke=False`, seed 42, and use **Save Version → Save & Run All**. Allow roughly 20–60 minutes and 1–3 GiB working space with mounted folders. These are planning estimates extrapolated from 08 timings. Actual Kaggle usage remains unmeasured. ZIP-only inputs also require room for every decompressed stage. The baseline assembly plan alone represents about 5.14 GiB. Prefer folders to avoid exhausting disk. An identical completed run is verified and reused. Choose a new work directory after changing inputs or settings.
+4. For the experiment leave `smoke=False`, seed 42, and use **Save Version → Save & Run All**. The supplied run recorded 640.82 seconds of stage execution. Allow extra time for a fresh environment and plan for 1–3 GiB of incremental working space with mounted folders. ZIP-only inputs also require room for every decompressed stage. The baseline assembly plan alone represents about 5.14 GiB. Prefer folders to avoid exhausting disk. An identical completed run is verified and reused. Choose a new work directory after changing inputs or settings.
 5. Download the executed notebook and `/kaggle/working/09_cold_start_optimization.zip` for independent verification. Keep the underlying source outputs private and available for model assembly.
 
 ## Experiment design
@@ -108,7 +108,7 @@ Latency includes resident retrieval, shortlisting, scoring and top-ten response 
 
 If validation selected a learned policy, the archive includes its small `movie_challenger.txt` or `personal_challenger.txt` for replay. Existing weights remain in their original outputs. The exporter verifies archived hashes and sizes before publication. Keep the ZIP private because query keys can refer to users.
 
-For local assembly follow the [08 instructions](deployment_preparation.md). The standard `RecommendationEngine` and application remain unchanged. The optional `ReviewedEngine.from_artifacts` inherits the same API. Only after explicit review, pass the extracted 09 directory and separately approved manifest SHA-256 to `enable_reviewed`. It verifies file identity, implementation, full-run status, matching model version and held-out acceptance. An ordinary load, an unapproved run or `rollback()` uses 08. A failed experimental prediction disables that mode and retries the base path. No changes to database identifiers, application routes or authentication are required.
+For local assembly follow the [08 instructions](deployment_preparation.md). The research-only `ReviewedEngine.from_artifacts` inherits the base `RecommendationEngine` API. To evaluate a separately approved experiment, pass the extracted 09 directory and approved manifest SHA-256 to `enable_reviewed`. It verifies file identity, implementation, full-run status, matching model version and held-out acceptance. An ordinary load, an unapproved run or `rollback()` uses 08. A failed experimental prediction disables that mode and retries the base path.
 
 ## Local verification
 

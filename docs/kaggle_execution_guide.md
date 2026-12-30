@@ -3,7 +3,7 @@
 ## Notebook setup and handoff
 
 1. Create a private Kaggle notebook for each stage and import the matching `.ipynb`. Each contains editable configuration, a conditional dependency installation cell, and embedded source modules.
-2. Open **01 Data preprocessing** in the interactive editor. In the right sidebar choose **Add Input → Datasets**, search for `alanvourch/tmdb-movies-daily-updates` and `liuweiq/movielens-32m-2023-10`, and confirm both sources appear under **Input** before saving. To use the exact versions, run the two KaggleHub commands in the notebook introduction interactively and pin the versions in the sidebar. Record the attached TMDB version with `attached_tmdb_version`. If you cannot attach the MovieLens mirror, enable Internet to use the official fallback. [Dataset terms and fallback details](dataset_documentation.md)
+2. To reconstruct the reviewed baseline, use the authorized, checksum-matched Notebook 01 output or the original TMDB `asaniczka/tmdb-movies-dataset-2023-930k-movies` version 11 CSV and matching MovieLens source. Verify the source and output fingerprints against the [dataset provenance](dataset_documentation.md). For an independent run, the embedded Notebook 01 defaults also support the `alanvourch/tmdb-movies-daily-updates` and `liuweiq/movielens-32m-2023-10` Kaggle inputs. Attach your chosen versions in the editor and record `attached_tmdb_version`. The notebook supports the official MovieLens fallback with Internet access.
 3. For a first run, set `CONFIG["smoke"]` to `True` in Notebooks 01–04. The smoke profile reads the first 3,500 TMDB rows, retains the first 2,500 valid MovieLens movie records, and reads the first 500,000 rating rows, keeping interactions that map to the retained movie IDs. It runs three small MF epochs by default and reduces ranker query and iteration caps. Dataset-dependent language and cross-source results from this profile reflect that limited subset.
 4. Set the accelerator from the table below. Enable Internet for uninstalled packages, KaggleHub downloads, and the model download in 02. To work offline in 02 with attached model files, set `encoder_path` to the Hugging Face checkpoint directory with `modules.json` and model/tokenizer files.
 5. Choose **Save Version → Save & Run All**. After completion open the version's **Output** tab. Verify the stage directory contains a `manifest.json` with `"status": "complete"`.
@@ -33,6 +33,10 @@ See the [full execution and assembly instructions](deployment_preparation.md). A
 Import [07 ranking optimization](../notebooks/07_ranking_optimization.ipynb). Add the six previous Notebook Outputs in the Kaggle editor. Their mount points must include the stage folders `01_preprocessing`, `02_content`, `03_mf`, `04_hybrid`, `05_optimization` and `06_optimization`. The first five manifests must match the checksums recorded by 06. Select CPU, keep `smoke=False` and use **Save Version → Save & Run All**. Download `/kaggle/working/07_ranking_optimization.zip` after completion. A smoke pass can use the same full inputs in a separate workspace.
 
 Allow approximately 60–120 minutes on four CPU threads and 14–24 GiB of host memory for full inputs, with 1–3 GiB of free working space. These are planning estimates. The largest variable costs are the exact 05 source features, direct cache-miss timings, and fitting rankers on 1,000-candidate groups. Resume uses verified checkpoints present in the same working directory. [Protocol and limitations](ranking_audit07.md)
+
+### Notebook 09 cold-start experiments
+
+Attach the verified Notebook 01–08 outputs to reproduce the cold-start study. Use the [Notebook 09 guide](notebook09_implementation_report.md) for the required input files and validation settings. Keep its outputs separate from the selected Notebook 08 bundle.
 
 ### Recover a failed saved run
 

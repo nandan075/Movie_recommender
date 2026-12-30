@@ -1,0 +1,112 @@
+{
+  "model_version": "cinematch-08-ecc3331475380f9d",
+  "catalogue_rows": 1538596,
+  "selection": {
+    "movie": "rollback",
+    "personal": "sparse_0"
+  },
+  "identity": {
+    "catalogue": "6e43ae89f7ab176d423da79c92c44c6b87ae0854ff55871a004c44371047ab7f",
+    "preprocessing": "90847b4e36d41019b63679de703c24ed38854c23ef5575f8c3f920392998b68d",
+    "smoke": false
+  },
+  "reviewed_nb08_manifest_sha256": "a062e5f2190712c2395de3151cdc3f3d6e81d5679f1fd121c36dfc0fca27e1ad",
+  "runtime_files": [
+    {
+      "filename": "01_preprocessing/catalogue.parquet",
+      "bytes": 323687469,
+      "sha256": "6e43ae89f7ab176d423da79c92c44c6b87ae0854ff55871a004c44371047ab7f"
+    },
+    {
+      "filename": "01_preprocessing/base_train.parquet",
+      "bytes": 135355679,
+      "sha256": "afc339fef482bc143b5009315d6abac17a42996fe3a6bb57cd6718ff1dec31de"
+    },
+    {
+      "filename": "01_preprocessing/preprocessing_report.json",
+      "bytes": 5445,
+      "sha256": "90847b4e36d41019b63679de703c24ed38854c23ef5575f8c3f920392998b68d"
+    },
+    {
+      "filename": "02_content/embeddings.npy",
+      "bytes": 2363283584,
+      "sha256": "3fd3c5fc8ef96d4d99a0613948a87de60b29a3d416853b04100820915dd5de65"
+    },
+    {
+      "filename": "02_content/semantic.faiss",
+      "bytes": 2378754475,
+      "sha256": "b5378f25147dc7391b23a48739dc199f4e1e158c4521eee78897eceea6174087"
+    },
+    {
+      "filename": "02_content/embedding_movie_ids.npy",
+      "bytes": 6154512,
+      "sha256": "3d7fe1c40b98a9fbb3e5800630693eb4fa80ce7d36d96c8b80eff30ac4b9ef74"
+    },
+    {
+      "filename": "02_content/tfidf.npz",
+      "bytes": 265488626,
+      "sha256": "8837d1a2f68ac0e81bc2a77212e539d65c3fe7d7f3d44fabeb0376a62f3e4e63"
+    },
+    {
+      "filename": "03_mf/mf_factors.npz",
+      "bytes": 42370256,
+      "sha256": "22165bd44a23492ed419e4313dc103a72600e1d521773539a95529d34962524a"
+    },
+    {
+      "filename": "04_hybrid/personal_lightgbm.txt",
+      "bytes": 425132,
+      "sha256": "0112b02d12a53929b35a2b9f06bdbb7e3eb0478d54bdf276f345d39122cab3bb"
+    },
+    {
+      "filename": "06_optimization/canonical_movie_ids.parquet",
+      "bytes": 7524306,
+      "sha256": "8e98582746b486fbcc11fa44426eb3ac63794d1a84cdf8e8239315bed33da4e1"
+    },
+    {
+      "filename": "06_optimization/retrieval_configurations.json",
+      "bytes": 2083,
+      "sha256": "8070b87b66f59f92b6b743df080ec1768ad9e1e76366086cafa33de189f9ad91"
+    },
+    {
+      "filename": "07_ranking_optimization/frozen_selection.json",
+      "bytes": 58946,
+      "sha256": "82db948b3e874cc6e11f778a9594da63283741fde7c1eca4f94a9f3b24db6677"
+    },
+    {
+      "filename": "07_ranking_optimization/retrieval_and_mappings.json",
+      "bytes": 9658,
+      "sha256": "28c389c2cbcd5eade08c7c86575578630dc847d26379cfcd717d48e21376f57c"
+    },
+    {
+      "filename": "07_ranking_optimization/movie_stage2_500.txt",
+      "bytes": 63918,
+      "sha256": "d5b91f1de803213ea86eef867938ae632cc712675d59b912153680e56deeb42b"
+    },
+    {
+      "filename": "07_ranking_optimization/movie_selected_ranker.txt",
+      "bytes": 63918,
+      "sha256": "d5b91f1de803213ea86eef867938ae632cc712675d59b912153680e56deeb42b"
+    },
+    {
+      "filename": "evaluation_summary.json",
+      "bytes": 11402,
+      "sha256": "e649a14dbda1db039c387f72a280318633b6320a85bff4adfb5d7eaac6623582"
+    },
+    {
+      "filename": "feature_schema.json",
+      "bytes": 3004,
+      "sha256": "bd87a15a2ac6d5938c7867c286f0d29dadbb256c794130e69aedc1b995ae5c0d"
+    },
+    {
+      "filename": "model_config.json",
+      "bytes": 6782,
+      "sha256": "4b07edc09d8f80ffb9d562484b98f6e09dda161621859a72cf5febcb95601f11"
+    },
+    {
+      "filename": "manifest.json",
+      "bytes": 20186,
+      "sha256": "4396db0ada3465623bf4078b569750a3dc2a7b1ab0e247e7a05826235c6f7322"
+    }
+  ],
+  "total_bytes": 5523289381
+}

@@ -12,6 +12,8 @@ The ZIP includes the following groups.
 | Four query Parquet files | Per-query recommendations, timing, strategy, score and cold-target measurements |
 | `functional.json`, `index_probe.json`, `regression.json`, `latency.json`, `engineering_report.md` | Availability checks, filtered index versus exact cold reference, control replay and review |
 
+The [runtime inventory](release_artifacts.json) records the 19 approved files with sizes and SHA-256 hashes. Keep training outputs, checkpoint files, experimental rankers and raw per-query evidence in private stage archives. The two required Notebook 07 ranker names are byte-identical and retained because the approved manifest and implementation refer to both.
+
 ## Assembly inputs
 
 The full release retains the original directory names below. The CLI checks each contributing manifest against the validation hashes and verifies all copied bytes. The validator also needs 05 for provenance. Its runtime settings are saved in the release. No 05 model is served.
