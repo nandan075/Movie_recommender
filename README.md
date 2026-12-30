@@ -9,7 +9,7 @@ The approved model is **`cinematch-08-ecc3331475380f9d`**. Notebook 08 selected 
 | Version | Scope | Source |
 | --- | --- | --- |
 | v1.0.0 | Original 5,000+ movie content-based recommender using cosine similarity | [Historical branch](https://github.com/nandan075/Movie_recommender/tree/archive/legacy-5000-movies) · [GitHub release](https://github.com/nandan075/Movie_recommender/releases/tag/v1.0.0) |
-| v2.0.0 | Standalone hybrid Python recommendation library with 1,538,596 movies | [GitHub releases](https://github.com/nandan075/Movie_recommender/releases) |
+| v2.0.0 | Standalone hybrid Python recommendation library with 1,538,596 movies | [GitHub release](https://github.com/nandan075/Movie_recommender/releases/tag/v2.0.0) |
 
 The [full-stack archive](https://github.com/nandan075/Movie_recommender/tree/archive/fullstack-complete) preserves the application and deployment instructions for possible future use.
 
@@ -76,7 +76,7 @@ The selected two-stage movie pipeline improved NDCG@10 by 10.30% over the Notebo
 
 ## CPU benchmarking
 
-The full verified bundle ran on a 16 GB laptop. See the [benchmark report](docs/inference_benchmark.md) for cold load, resident and peak memory, and P50/P95/P99 measurements for both recommendation routes.
+On a 16 GB laptop, v2 loaded the verified bundle in 149.10 seconds and peaked at 6.54 GiB RSS. Resident P95 latency was 169.50 ms for movie recommendations and 127.44 ms for personalization. See the [benchmark report](docs/inference_benchmark.md) for cold load, resident and peak memory, and P50/P95/P99 measurements for both recommendation routes.
 
 ## Reproduce and review
 

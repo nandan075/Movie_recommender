@@ -8,7 +8,7 @@ The [dependency security review](dependency_security.md) records the v2 wheel ch
 
 ## GitHub
 
-The two product releases are v1.0.0 for the original content-based project and v2.0.0 for the standalone hybrid library. The historical source release is linked from the [legacy archive](https://github.com/nandan075/Movie_recommender/tree/archive/legacy-5000-movies). The [full-stack archive](https://github.com/nandan075/Movie_recommender/tree/archive/fullstack-complete) and its recovery tag preserve deployment materials. Use PR #8 and normal branch protections for v2.0.0. The model transfer decision is independent of source-code release readiness. Keep approved artifact files outside Git.
+The two product releases are v1.0.0 for the original content-based project and v2.0.0 for the standalone hybrid library. Both [v1.0.0](https://github.com/nandan075/Movie_recommender/releases/tag/v1.0.0) and [v2.0.0](https://github.com/nandan075/Movie_recommender/releases/tag/v2.0.0) are published on GitHub. The [full-stack archive](https://github.com/nandan075/Movie_recommender/tree/archive/fullstack-complete) and its recovery tag preserve deployment materials. PR #8 was merged into `main`, and the merge commit passed post-merge CI and offline model smoke testing before tagging. The model transfer decision is independent of source-code release readiness. Keep approved artifact files outside Git.
 
 ## Hugging Face model repository
 

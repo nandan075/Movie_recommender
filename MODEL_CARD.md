@@ -39,4 +39,4 @@ for row in model.search_movies("Interstellar", top_k=3):
     print(row.movie_id, row.title)
 ```
 
-The project source is published separately on [GitHub](https://github.com/nandan075/Movie_recommender). The preferred Hub model name is `nandan075/CineMatch`, pending account verification, rights and artifact upload. The [Kaggle-format demo](examples/CineMatch_Recommendation_Demo.ipynb) can run with private verified artifacts. See the [data card](DATA_CARD.md) and [publication gates](docs/publication.md).
+The original software and notebooks are available in the [GitHub v2.0.0 source release](https://github.com/nandan075/Movie_recommender/releases/tag/v2.0.0). The preferred Hub model name is `nandan075/CineMatch`, pending account verification, rights and artifact upload. The [Kaggle-format demo](examples/CineMatch_Recommendation_Demo.ipynb) can run with private verified artifacts. See the [data card](DATA_CARD.md) and [publication gates](docs/publication.md).

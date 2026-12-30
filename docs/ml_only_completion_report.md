@@ -1,6 +1,6 @@
 # CineMatch final completion report
 
-CineMatch preserves two generations of the recommendation project. The original content-based source is available as **v1.0.0**. The standalone hybrid library uses software version **v2.0.0** and the frozen Notebook 08 model. The full-stack implementation is recoverable through its archival branch. [GitHub repository](https://github.com/nandan075/Movie_recommender)
+CineMatch preserves two generations of the recommendation project. The original content-based source is available as **v1.0.0**. The standalone hybrid library is published as [v2.0.0](https://github.com/nandan075/Movie_recommender/releases/tag/v2.0.0) and uses the frozen Notebook 08 model. The full-stack implementation is recoverable through its archival branch. [GitHub repository](https://github.com/nandan075/Movie_recommender)
 
 ## GitHub versions and archive
 
@@ -8,9 +8,9 @@ CineMatch preserves two generations of the recommendation project. The original 
 | --- | --- | --- |
 | [`archive/legacy-5000-movies`](https://github.com/nandan075/Movie_recommender/tree/archive/legacy-5000-movies) | `8eaa91925022d7e470aae4fc147afaf72e873784` | [v1.0.0 historical source release](https://github.com/nandan075/Movie_recommender/releases/tag/v1.0.0) |
 | [`archive/fullstack-complete`](https://github.com/nandan075/Movie_recommender/tree/archive/fullstack-complete) | `343757e53dd983db9fbb281316988a1f3b1fbfe0` | Full-stack recovery snapshot, also referenced by `fullstack-archive-v0.4` |
-| [`main`](https://github.com/nandan075/Movie_recommender/tree/main) | Awaiting PR #8 | Standalone v2.0.0 source candidate |
+| [`main`](https://github.com/nandan075/Movie_recommender/tree/main) | `9b5fb71314e31b29c0673b8594fa830b70d4236c` | [v2.0.0 standalone ML source release](https://github.com/nandan075/Movie_recommender/releases/tag/v2.0.0) |
 
-The v1.0.0 commit contains the original Flask app, HTML template, README, Python dependency list and former hosting configuration. It selects five similar movies from a precomputed cosine-similarity matrix over a catalogue documented as TMDB 5,000+. The source snapshot references `movies.pkl` and `similarity.pkl` on Google Drive. The file pages identify both artifacts, but their contents and original checksums have yet to be authenticated. The release documents their external dependency. The GitHub release includes the original source archive. [Legacy release notes](https://github.com/nandan075/Movie_recommender/releases/tag/v1.0.0)
+The v1.0.0 commit contains the original Flask app, HTML template, README, Python dependency list and former hosting configuration. It selects five similar movies from a precomputed cosine-similarity matrix over a catalogue documented as TMDB 5,000+. The source snapshot references `movies.pkl` and `similarity.pkl` on Google Drive. Both files were recovered to the ignored `artifacts/legacy-v1/` directory. Their sizes are 57,828,365 and 184,781,252 bytes respectively. Their local digests are recorded in the private `SHA256SUMS` file. The archive preserves the downloaded bytes without deserializing the files. The GitHub release includes the original source archive. [Legacy release notes](https://github.com/nandan075/Movie_recommender/releases/tag/v1.0.0)
 
 The full-stack snapshot includes React, NestJS, FastAPI, PostgreSQL and Prisma, Redis, BullMQ, authentication, catalogue and recommendation APIs, watchlists, favorites, ratings, reviews, caching and background jobs. It retains the Phase 1–4 tests, Compose and deployment configurations, externally stored model requirements and recovery instructions. [Archived deployment runbook](https://github.com/nandan075/Movie_recommender/blob/archive/fullstack-complete/docs/phase4_drive_cloud_runbook.md)
 
@@ -33,7 +33,7 @@ PyArrow moved to **27.0.0** and the build backend to **setuptools 84.2.1**, cove
 
 The installed v2 wheel with patched PyArrow reproduced all **5,000** ordered recommendation lists exactly. Score comparisons used `atol=1e-6` and `rtol=1e-5`. Query-level NDCG@10 and candidate recall matched within `1e-10`. The 10.30% movie NDCG@10 improvement over the Notebook 04 replay comes from the historical Notebook 07 comparison. Both selected policies had zero relevant cold items in their frozen top-ten evaluations. Functional cold-anchor, new-user and sparse-history requests returned valid recommendations. [Evaluation and limitations](model_evaluation.md)
 
-The patched candidate installed cleanly on Python 3.13. Ruff, notebook validation and the 54-test suite passed. [Candidate CI](https://github.com/nandan075/Movie_recommender/actions/runs/52699935127) All four v2 demo code cells ran offline against the full verified bundle and returned actual search, recommendation, onboarding and cold-anchor results. Post-merge checks are tracked with PR #8. [Demo notebook](../examples/CineMatch_Recommendation_Demo.ipynb)
+The verified Python 3.13 CPU builds passed Ruff, notebook checks and all 54 automated tests. All four v2 demo cells ran offline against the full bundle. After the merge, the installed-package smoke loaded all 1,538,596 entries and confirmed movie search, movie ranking, personalized ranking and onboarding. [Final PR CI](https://github.com/nandan075/Movie_recommender/actions/runs/52701165799) · [Post-merge CI](https://github.com/nandan075/Movie_recommender/actions/runs/52701649424) · [Demo notebook](../examples/CineMatch_Recommendation_Demo.ipynb)
 
 ## CPU benchmark
 
@@ -45,7 +45,7 @@ The **MIT** license covers original software. MovieLens 32M permits research and
 
 | Platform | Publication status |
 | --- | --- |
-| GitHub source | GITHUB_Standalone v2.0.0 source candidate |
+| GitHub source | [v1.0.0 historical source release](https://github.com/nandan075/Movie_recommender/releases/tag/v1.0.0) and [v2.0.0 standalone ML source release](https://github.com/nandan075/Movie_recommender/releases/tag/v2.0.0) |
 | Hugging Face model | Awaiting documented transfer rights and authenticated publisher access |
 | Kaggle model or dataset | Awaiting documented transfer rights and authenticated publisher access |
 | Kaggle demo | Source and private local execution verified. Kaggle runtime and outputs await the authorized attached model and account |
@@ -62,9 +62,9 @@ Use the official clients locally for sign-in and run the Kaggle notebook on the 
 - [x] Clean installation, Ruff and all 54 automated tests passed.
 - [x] Offline demo and full-model CPU benchmark completed.
 - [x] Documentation, model reconstruction steps and private publication materials prepared.
-- [ ] PR #8 merged and default branch synchronized.
-- [ ] Post-merge CI and offline model smoke passed.
-- [ ] Exactly two formal GitHub releases are published.
+- [x] PR #8 merged and default branch synchronized.
+- [x] Post-merge CI and offline model smoke passed.
+- [x] Exactly two formal GitHub releases are published.
 - [ ] Rights cleared for external transfer of the trained bundle.
 - [ ] Hugging Face model and Kaggle artifacts published and independently downloaded.
 - [ ] Kaggle demo published, run against authorized artifacts and linked across platforms.
