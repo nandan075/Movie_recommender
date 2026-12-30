@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using this metadata and acknowledge MovieLens, TMDB and the encoder."
+title: CineMatch
+type: software
+authors:
+  - family-names: Reddy
+    given-names: Sai Nandan
+version: "1.0.0"
+repository-code: "https://github.com/nandan075/Movie_recommender"
+license: MIT
+keywords:
+  - recommendation systems
+  - learning to rank
+  - hybrid retrieval

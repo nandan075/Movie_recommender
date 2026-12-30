@@ -117,6 +117,6 @@ Regenerate with `python tools/build_notebooks.py --only 09_cold_start_optimizati
 - Notebook structure validated, 40 code cells compiled and 33 embedded modules checked against source. All 28 inherited source digests matched the full Notebook 08 archive.
 - The synthetic run exercised 21 movie and 13 personal configurations including both lightweight challengers. All 96 reference comparisons (24 per mode and split) matched. The run exercised 291 functional probes plus onboarding. The ZIP contained 18 payloads and the manifest. Resume preserved the archive. A corrupted policy failed verification.
 - All 35 ML and inference tests passed. Tests cover missing signals, score normalization, quotas, deduplication, pairing, promotion gates, deterministic inference and forced rollback. Three FAISS SWIG deprecation warnings remain.
-- Phase 1 verification passed on an isolated native PostgreSQL fixture with 13 database/import tests, 15 NestJS tests, 3 React tests and 4 FastAPI tests. Prisma generation and migration, TypeScript checks, ESLint, builds and Python quality checks passed. Prisma and Starlette emitted deprecation warnings.
+- The standalone ML validation covers synthetic inference and the private full-model CPU replay through the reviewed Notebook 08 package. See the [evaluation report](model_evaluation.md).
 
 No full 09 run, deployment decision or cold-start gain has been verified. The local results demonstrate wiring, reproducibility and rollback only.
