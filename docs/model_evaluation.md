@@ -2,7 +2,7 @@
 
 ## Notebook 08 held-out results
 
-The verified Notebook 08 `evaluation_summary.json` reports 2,500 queries for each selected route. The metrics and latencies below were saved on the original CPU run. The standalone package replay checks the original IDs and ranking order, scores and the saved NDCG and candidate recall. A new process benchmark is reported separately. [Benchmark](inference_benchmark.md)
+The verified Notebook 08 `evaluation_summary.json` reports 2,500 queries for each selected route. The metrics and latencies below were saved on the original CPU run. The v2.0.0 replay compares the original IDs and ranking order, scores and the saved NDCG and candidate recall. A new process benchmark is reported separately. [Benchmark](inference_benchmark.md)
 
 | Route | NDCG@10 | Recall@10 | Precision@10 | Hit@10 | Candidate recall | Saved P50 / P95 / P99 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

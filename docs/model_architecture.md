@@ -1,4 +1,4 @@
-# CineMatch recommendation engine
+# CineMatch v2.0.0 model architecture
 
 Use the Python package under `src/inference` with a verified bundle. The notebooks produce inputs and validate the actual serving functions. A request never executes a notebook.
 

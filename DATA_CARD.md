@@ -18,6 +18,13 @@ Missing fields, inconsistent external IDs, release-year uncertainty, English-hea
 
 ## Rights and acknowledgment
 
+| Bundle material | Distribution status |
+| --- | --- |
+| Canonical catalogue, embedding matrix, FAISS and TF-IDF indexes | The exact TMDB-derived source and associated transformation and transfer rights require clearance. |
+| Training interactions, matrix factorization arrays and LightGBM ranking models | MovieLens terms apply to eligible transformations. The combined bundle also depends on the cleared scope of the TMDB fields and derivatives. |
+| First-stage coefficients, ranking configuration, manifest and artifact hashes | The original implementation and checksum inventory can be published with the source. The combined runtime payload stays in authorized storage. |
+| Raw source snapshots and per-query results | Keep with the original authorized inputs and outside public releases. |
+
 The project code uses MIT. MovieLens permits research subject to its conditions and requires the same conditions when redistributing data or transformations. Revenue-bearing use requires prior permission. Check TMDB's applicable terms, source provenance and authority for use and redistribution of its metadata and derived embeddings. A mirror's apparent license alone cannot establish that permission. Keep the combined bundle private until the relevant rights and artifact license are documented.
 
 Credit MovieLens / GroupLens, TMDB and Sentence Transformers. Cite F. Maxwell Harper and Joseph A. Konstan, *The MovieLens Datasets: History and Context*. The encoder's Apache 2.0 license applies to the encoder, with separate conditions for the input corpus and the combined release. [GroupLens terms](https://files.grouplens.org/datasets/movielens/ml-32m-README.html) · [TMDB API terms](https://www.themoviedb.org/api-terms-of-use) · [TMDB attribution](https://developer.themoviedb.org/docs/faq) · [Encoder model card](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)

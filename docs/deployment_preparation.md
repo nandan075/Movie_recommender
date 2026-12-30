@@ -5,7 +5,8 @@
 Use the checksum-matched outputs from Notebooks 01–04, 06 and 07, along with the saved `08_final_models.zip`. Stage 05 remains part of the original Notebook 08 Kaggle validation. Keep the source private and use the attached files or authorized versions. `CineMatch.from_artifacts` accepts the assembled runtime directory, while `08_final_models.zip` is a validation archive. Use a fixed input directory with one stage folder or archive per required stage. When both exist, the release verifier prefers a stage folder. Preserve the original manifest bytes.
 
 ```bash
-python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu '.[research]'
+python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.11.0+cpu'
+python -m pip install '.[research]'
 python -m scripts.release08 reference --inputs artifacts/inputs08
 python -m scripts.release08 check --inputs artifacts/inputs08
 python -m scripts.release08 assemble --inputs artifacts/inputs08 --dest artifacts/final

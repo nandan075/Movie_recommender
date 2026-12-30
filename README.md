@@ -1,8 +1,17 @@
 # CineMatch
 
-CineMatch is a standalone, CPU-based movie recommendation library. It searches a **1,538,596-movie** catalogue and ranks movie neighbors or recommendations for a supplied rating history. It uses multilingual metadata and collaborative signals from historical MovieLens interactions.
+CineMatch v2.0.0 is a standalone, CPU-based movie recommendation library. It searches a **1,538,596-movie** catalogue and ranks movie neighbors or recommendations for a supplied rating history. The project addresses movie discovery across a multilingual catalogue with limited collaborative coverage. It combines TMDB metadata with historical MovieLens 32M interactions.
 
-The approved model is **`cinematch-08-ecc3331475380f9d`**. Notebook 08 selected movie `rollback` and personalized `sparse_0`. Notebook 09 is retained as experimental research. The previous application is recoverable through the [full-stack archive](https://github.com/nandan075/Movie_recommender/tree/fullstack-archive-v0.4).
+The approved model is **`cinematch-08-ecc3331475380f9d`**. Notebook 08 selected movie `rollback` and personalized `sparse_0`. Notebook 09 is retained as experimental research. See the [data card](DATA_CARD.md) for exact snapshot sizes and provenance.
+
+## Project versions
+
+| Version | Scope | Source |
+| --- | --- | --- |
+| v1.0.0 | Original 5,000+ movie content-based recommender using cosine similarity | [Historical branch](https://github.com/nandan075/Movie_recommender/tree/archive/legacy-5000-movies) · [GitHub release](https://github.com/nandan075/Movie_recommender/releases/tag/v1.0.0) |
+| v2.0.0 | Standalone hybrid Python recommendation library with 1,538,596 movies | [GitHub releases](https://github.com/nandan075/Movie_recommender/releases) |
+
+The [full-stack archive](https://github.com/nandan075/Movie_recommender/tree/archive/fullstack-complete) preserves the application and deployment instructions for possible future use.
 
 ## How it works
 
@@ -30,7 +39,8 @@ Movie ranking applies a light first stage to a pool of up to 1,000 and runs Lamb
 Use **Python 3.13** in a clean virtual environment on Linux or Windows. On Linux, install the system OpenMP runtime required by LightGBM, such as `libgomp1` on Debian. From a checkout containing the ML-only package, run the following.
 
 ```bash
-python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu .
+python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.11.0+cpu'
+python -m pip install .
 python -m pip check
 ```
 
@@ -63,6 +73,10 @@ These metrics come from the saved Notebook 08 held-out cohorts, with 2,500 queri
 | Personal `sparse_0` | 0.214135 | 4.41% | 19.89% | 17.13% | 63.04% |
 
 The selected two-stage movie pipeline improved NDCG@10 by 10.30% over the Notebook 04 replay in Notebook 07. Notebook 08 retained the Notebook 04 personalized baseline. Neither selected path returned a relevant cold item in the held-out top ten. Model behavior on cold anchors and new profiles is supported, and cold-item relevance remains weak in the measured evaluation. [Evaluation and comparisons](docs/model_evaluation.md) · [Experimental Notebook 09](docs/notebook09_implementation_report.md)
+
+## CPU benchmarking
+
+The full verified bundle ran on a 16 GB laptop. See the [benchmark report](docs/inference_benchmark.md) for cold load, resident and peak memory, and P50/P95/P99 measurements for both recommendation routes.
 
 ## Reproduce and review
 

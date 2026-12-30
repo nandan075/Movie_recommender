@@ -5,7 +5,8 @@ Use Python 3.13, Git and the CPU PyTorch package index. Use one Python environme
 ```bash
 python -m venv .venv
 # Activate .venv using your shell.
-python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu '.[test,hub]'
+python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.11.0+cpu'
+python -m pip install '.[test,hub]'
 python -m pip check
 python -m pytest -q
 python -m ruff check cinematch scripts benchmarks tests/test_cinematch.py

@@ -9,11 +9,11 @@ tags:
 license: other
 ---
 
-# CineMatch Notebook 08 model card
+# CineMatch v2.0.0 model card
 
 ## Model and provenance
 
-Model **`cinematch-08-ecc3331475380f9d`**. Trained in the original CineMatch Notebook 01–07 pipeline and selected by Notebook 08. The movie route uses conditioned weighted reciprocal-rank fusion, a learned light first stage and a LightGBM LambdaRank reranker. It uses up to 1,000 candidates and a 500-item shortlist. Personal ranking uses the Notebook 04 hybrid features and the `sparse_0` policy. The corpus includes 1,538,596 canonical movies.
+The v2.0.0 Python software loads frozen model **`cinematch-08-ecc3331475380f9d`**. Trained in the original CineMatch Notebook 01–07 pipeline and selected by Notebook 08. The movie route uses conditioned weighted reciprocal-rank fusion, a learned light first stage and a LightGBM LambdaRank reranker. It uses up to 1,000 candidates and a 500-item shortlist. Personal ranking uses the Notebook 04 hybrid features and the `sparse_0` policy. The corpus includes 1,538,596 canonical movies.
 
 The underlying features include 384-dimensional multilingual MiniLM sentence embeddings, FAISS indexing, TF-IDF and 64-dimensional factorization with rating and metadata signals. Stored vectors, indexes and weights remain byte-identical in the standalone package. The [verified artifact list](docs/artifact_manifest.md) and [evaluations](docs/model_evaluation.md) describe provenance.
 
