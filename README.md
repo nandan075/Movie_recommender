@@ -6,6 +6,7 @@
 - Phase 2 is closed at `v0.2.0-phase2`. [Closure report](docs/phase2_closure_report.md)
 - Phase 3 is closed at `v0.3.0-phase3`. [Closure report](docs/phase3_closure_report.md)
 - Phase 4 prepares a zero-cost self-hosted demo. [Acceptance report](docs/phase4_completion_report.md)
+- The Phase 4 extension checks a laptop-independent cloud pilot and private Drive staging. [Feasibility](docs/phase4_cloud_feasibility_report.md)
 
 ## Application
 
