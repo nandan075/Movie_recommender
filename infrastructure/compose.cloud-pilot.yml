@@ -1,0 +1,39 @@
+# Apply after the production and demo overlays. Access the pilot through SSH forwarding.
+x-rotation: &rotation
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  proxy:
+    <<: *rotation
+    mem_limit: 128m
+    networks:
+      web:
+        ipv4_address: 172.29.26.10
+  frontend:
+    <<: *rotation
+    mem_limit: 128m
+  backend:
+    <<: *rotation
+    mem_limit: 512m
+    environment:
+      TRUSTED_PROXY: 172.29.26.10
+  db:
+    <<: *rotation
+    mem_limit: 1g
+  redis:
+    <<: *rotation
+  ml:
+    <<: *rotation
+    mem_limit: 9g
+    healthcheck:
+      start_period: 300s
+
+networks:
+  web:
+    ipam:
+      config: !override
+        - subnet: 172.29.26.0/24

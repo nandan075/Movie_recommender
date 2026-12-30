@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+project=cinematch-phase4
+extra_flags=()
+config_flags=(--files)
+if [[ "${1:-}" == --cloud-pilot ]]; then
+    shift
+    project=cinematch-phase4-cloud
+    extra_flags=(-f infrastructure/compose.cloud-pilot.yml)
+    config_flags+=(--model-path "${CINEMATCH_CLOUD_MODEL_DIR:?use scripts/cloud.sh}")
+    if [[ "${2:-}" != up && "${2:-}" != warm && "${2:-}" != status ]]; then
+        config_flags=("${config_flags[@]:1}")
+    fi
+fi
+
 if [[ $# -ne 2 ]]; then
     echo "Usage: bash scripts/demo.sh PRIVATE_ENV {config|build|prepare-db|up|warm|status|stop}" >&2
     exit 2
@@ -8,13 +21,13 @@ fi
 
 env_file="$(realpath -e -- "$1")"
 cd "$(dirname -- "$0")/.."
-project=cinematch-phase4
 compose=(
     docker compose --env-file "$env_file" -p "$project"
     -f docker-compose.yml -f infrastructure/compose.production.yml -f infrastructure/compose.demo.yml
+    "${extra_flags[@]}"
 )
 
-values="$("${compose[@]}" config --format json | python3 scripts/demo_config.py --files)"
+values="$("${compose[@]}" config --format json | python3 scripts/demo_config.py "${config_flags[@]}")"
 origin="$(head -n 1 <<< "$values")"
 certificate="$(tail -n 1 <<< "$values")"
 

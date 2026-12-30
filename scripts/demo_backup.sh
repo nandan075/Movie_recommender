@@ -31,7 +31,7 @@ require_restore_target() {
     label="$(docker inspect --type container --format \
         '{{ index .Config.Labels "com.docker.compose.project" }}:{{ index .Config.Labels "com.docker.compose.service" }}' \
         "$container")"
-    if [[ "$label" != cinematch-phase4:db && "$label" != cinematch-phase4-recovery:db ]]; then
+    if [[ "$label" != cinematch-phase4:db && "$label" != cinematch-phase4-recovery:db && "$label" != cinematch-phase4-cloud:db ]]; then
         echo "Restore requires a CineMatch demo or recovery PostgreSQL container" >&2
         exit 1
     fi
