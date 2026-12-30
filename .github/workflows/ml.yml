@@ -1,0 +1,47 @@
+name: CineMatch ML checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, feature/ml-only-release]
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Verify frozen source and teaching notebooks
+        run: git diff --exit-code refs/tags/v0.3.0-phase3 -- src notebooks configs requirements.txt tools/build_notebooks.py
+      - name: Install the package and CPU dependencies
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.11.0+cpu'
+          python -m pip install '.[test,hub]'
+          python -m pip check
+      - name: Check maintained release code
+        run: |
+          python -m ruff check cinematch scripts benchmarks tests/test_cinematch.py
+          python -m ruff format --check cinematch scripts benchmarks tests/test_cinematch.py
+      - name: Check the installed package outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: python -I -c "from cinematch import CineMatch; from src.inference.engine import RecommendationEngine"
+      - name: Run Python and inference fixtures
+        run: python -m pytest -q
+      - name: Check the output-free inference notebook
+        run: |
+          python -c "import nbformat; n = nbformat.read('examples/CineMatch_Recommendation_Demo.ipynb', as_version=4); nbformat.validate(n); assert all(not c.outputs and c.execution_count is None for c in n.cells if c.cell_type == 'code')"

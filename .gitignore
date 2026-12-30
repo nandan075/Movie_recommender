@@ -1,6 +1,5 @@
 # Local settings and credentials
 .env*
-!.env.example
 .npmrc
 .pypirc
 credentials.json
@@ -28,6 +27,12 @@ venv/
 .local-deps/
 .encoder-deps/
 .hf-cache/
+*.egg-info/
+build/
+*.whl
+kaggle.json
+access_token
+.huggingface/
 
 # Private data and generated ML bundles. Keep source notebooks and reviewed docs.
 /artifacts/*
@@ -58,7 +63,6 @@ coverage/
 .vite/
 
 # Local runtime and database files
-!.env.production.example
 *.log
 *.dump
 *.sql.gz

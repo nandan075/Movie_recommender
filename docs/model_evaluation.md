@@ -1,31 +1,24 @@
 # Evaluation and release review
 
-## Verified historical controls
+## Notebook 08 held-out results
 
-Notebook 07 evaluated 2,500 held-out queries per mode. The following values come from the supplied full archives. The 07 movie selection was frozen on validation. The 04 personalized latency in the table comes from its 06 replay.
+The verified Notebook 08 `evaluation_summary.json` reports 2,500 queries for each selected route. The metrics and latencies below were saved on the original CPU run. The v2.0.0 replay compares the original IDs and ranking order, scores and the saved NDCG and candidate recall. A new process benchmark is reported separately. [Benchmark](inference_benchmark.md)
 
-| Pipeline | NDCG@10 | Candidate recall | P95 ms |
-| --- | ---: | ---: | ---: |
-| 07 movie two-stage 500 | 0.075294 | 25.86% | 20.54 |
-| 04 personalized | 0.214135 | 17.13% | 20.34 |
-| 07 personalized challenger | 0.216242 | 45.98% | 99.81 |
+| Route | NDCG@10 | Recall@10 | Precision@10 | Hit@10 | Candidate recall | Saved P50 / P95 / P99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Movie `rollback` | 0.075294 | 0.009296 | 0.07336 | 0.3172 | 0.25860 | 16.28 / 21.37 / 25.75 |
+| Personal `sparse_0` | 0.214135 | 0.044096 | 0.19888 | 0.6304 | 0.17130 | 0.32 / 20.58 / 22.09 |
 
-Movie NDCG improved 10.30% over the 04 replay, with an absolute paired 95% interval of +0.00307 to +0.01100. The 07 personalized interval against 04 included zero. Personal 04 P95 was 25.33 ms in its original ranker benchmark and 21.16 ms in 07's direct replay. Across the 07 personal cohort 1,850 users had no prior interactions. Notebook 06 personalized candidate recall was 45.98%. The 07 selected pipelines retrieved zero of 66,105 movie and 33,027 personal cold-target pairs. Cold identifies missing base-training support, independent of the test window.
+The movie route retrieved zero of 66,105 labeled cold target pairs. The personalized route retrieved 20 of 33,027 cold pairs and kept them in its shortlist. Neither returned a relevant cold item in the top ten. Availability of semantic neighbors for a cold anchor is a separate functional behavior.
 
-## Notebook 08 procedure
+## Baseline and selection
 
-Follow [deployment preparation](deployment_preparation.md). All input manifests, file sizes, checksums, source links and the 07 ranking code are checked before scoring. The same 04 historical query generator uses positive ratings of at least four, eligibility at window start, frozen exclusions and the history windows used by 07. No model is trained.
+Notebook 07's two-stage movie candidate used a 1,000-item pool and 500-item shortlist. It improved movie NDCG@10 by 10.30% over the Notebook 04 replay and had an absolute paired 95% interval of +0.00307 to +0.01100. The Notebook 04 personalized baseline reported 0.214135 NDCG@10 and 17.13% pool recall. The Notebook 07 personalized challenger lifted pool recall to 45.98%, but ranked at 0.216242 NDCG@10 with a paired interval spanning zero and a 99.81 ms P95. Notebook 08 retained the validated personalized ranking strategy and selected `sparse_0`, preserving baseline quality.
 
-Use 420 seeded validation queries per mode. Movie reserves are eligible when they improve cold-pair retrieval, pass functional checks, meet the 120 ms hard limit and keep both mean and warm-target NDCG within 0.001 absolute of rollback. This tolerance is an engineering choice. Prefer P95 at most 40 ms, then NDCG and cold hits at retrieval. Otherwise try the conditional route, then rollback. For personalization compare exact 04 with a popularity shortcut and sparse semantic thresholds 0, 1 and 2. Prefer policies matching or exceeding 04 NDCG within 60 ms, then within 120 ms. Retain 04 if none qualify.
+Notebook 08 selected policies using a 420-query validation cohort per mode and control replays. Its movie reserves needed a cold-retrieval gain, functional checks, at most 120 ms P95 and at most 0.001 absolute loss in all-query and warm-target NDCG. Personal candidates needed to maintain the baseline while meeting latency gates. Decisions were frozen before the held-out queries. None of Notebook 09's candidates reached the promotion gates for top-ten cold relevance and warm ranking.
 
-Freeze both decisions before building held-out queries. Compare the frozen choice and control on all original queries and require matching control IDs, NDCG and candidate recall against 07 records. No test-based switching. Use 1,000 paired query bootstrap draws. Shared users in movie labels and recurring use of these historical benchmarks limit generalization. A failed comparison warrants review.
+Notebook 04 isolates semantic, collaborative and metadata signals. Later notebooks compare retrieval policies and shortlist variants. Keep their saved metrics categorized by stage, split and configuration. No new ablation is reported for the package conversion. [Notebook 04](../notebooks/04_hybrid_lightgbm_ranker.ipynb), [Notebook 07 audit](ranking_audit07.md), [Notebook 09 results](notebook09_implementation_report.md)
 
-Each timed local request includes retrieval, feature generation, ranking, filtering and conversion to structured results. Inputs and indexes are resident. The benchmark excludes history loading, HTTP, JSON encoding, remote storage and concurrency. Report full latency distributions in `latency.json`. The stage and final cold and warm score means average per-query means where available. Cosine and ranker scores use different scales, so inspect individual strategies in the raw records.
+## Evaluation limits
 
-Candidate recall is averaged over queries. Cold recall and retention use total pair counts. Cold NDCG excludes queries without labeled cold targets. Null denotes no denominator. Cold exposure, Indian and catalogue coverage measure unique IDs divided by segment size at each stage. Cross-dataset examples and onboarding responses measure availability only.
-
-## Local test summary
-
-The Windows CPU run passed **24 tests in 63.49 seconds**, with three FAISS SWIG deprecation warnings. The fixture has 36 movies and uses deterministic synthetic vectors. Notebook 08 ran in 2.26 seconds and produced 16 verified artifacts plus its manifest. All 33 code cells compiled and dependencies were present. The control top tens matched 28/28 movie and 44/44 personalized queries with zero NDCG or recall error. The assembled fixture replayed both selected policies. Tests covered empty pools, exclusions, input errors, missing features, archive integrity, feature schema mismatch, deterministic loading and offline ingestion. All eight eligible cold rows were found on the five exact-search probes. No validation cold relevance gain was established on this fixture.
-
-Notebook 08 selected movie `rollback` and personal `sparse_0`. The [integration report](phase1_completion_report.md#c-model-verification) gives the full held-out metrics and Notebook 09 replay evidence. The local CPU replay matched all 5,000 selected rankings and passed score and metric tolerances. Deployment remains subject to review.
+The labels use positive ratings of at least four, eligibility at the temporal cutoff and exclusion of seen movies. Rank and recall results summarize the frozen queries. Many policies were already evaluated on related cohorts, and observed ratings are affected by selection bias. Aggregate comparisons do not guarantee quality for fresh users or every language slice. [Evaluation protocol](evaluation_protocol.md)
