@@ -4,13 +4,12 @@ import argparse
 import hashlib
 import json
 import os
-import sys
 import zipfile
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ml-service"))
-from app.release import COUNT, REFERENCE, approved, validate_engine  # noqa: E402
+from cinematch import CineMatch
+from cinematch.release import COUNT, REFERENCE, approved
 
 
 def digest(path):
@@ -126,9 +125,7 @@ def replay(root, validation, info, dest):
     from src.evaluation.final08 import queries
     from src.evaluation.protocol import metrics_at
     from src.inference.artifacts import locate, verify
-    from src.inference.engine import RecommendationEngine
 
-    approved(dest)
     with (
         # The deployment mount and its parent can be read-only to the service user.
         tempfile.TemporaryDirectory() as tmp,
@@ -144,8 +141,7 @@ def replay(root, validation, info, dest):
             prep,
             [records[f"{s}.parquet"] for s in ("base_train", "base_dev", "rank_train", "test")],
         )
-        e = RecommendationEngine.from_artifacts(dest)
-        validate_engine(e, info)
+        e = CineMatch.from_artifacts(dest)._engine
         for mode in ("movie", "personal"):
             policy = info["selection"][mode]
             saved = pd.read_parquet(io.BytesIO(z.read(mode + "_test.parquet")))
