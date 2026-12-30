@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Reddy
     given-names: Sai Nandan
-version: "1.0.0"
+version: "2.0.0"
 repository-code: "https://github.com/nandan075/Movie_recommender"
 license: MIT
 keywords:
