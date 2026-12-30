@@ -4,6 +4,8 @@
 .npmrc
 .pypirc
 credentials.json
+drive-credentials.json
+drive-artifacts.private.json
 secrets.json
 *.key
 *.pem

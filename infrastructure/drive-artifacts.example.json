@@ -1,0 +1,15 @@
+{
+  "credentials": "/private/cinematch/drive-credentials.json",
+  "model": {
+    "file_id": "REPLACE_WITH_PRIVATE_FILE_ID",
+    "revision_id": "REPLACE_WITH_KEPT_REVISION",
+    "size": 0,
+    "sha256": "REPLACE_WITH_APPROVED_ARCHIVE_SHA256"
+  },
+  "catalogue": {
+    "file_id": "REPLACE_WITH_PRIVATE_FILE_ID",
+    "revision_id": "REPLACE_WITH_KEPT_REVISION",
+    "size": 0,
+    "sha256": "REPLACE_WITH_APPROVED_CATALOGUE_ONLY_SHA256"
+  }
+}

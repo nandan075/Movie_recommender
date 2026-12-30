@@ -1,0 +1,2 @@
+# Separate host-side transfer tool. Keep these out of the frozen inference image.
+google-auth[requests]>=2.43,<3
