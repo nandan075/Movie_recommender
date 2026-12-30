@@ -33,11 +33,11 @@ PyArrow moved to **27.0.0** and the build backend to **setuptools 84.2.1**, cove
 
 The installed v2 wheel with patched PyArrow reproduced all **5,000** ordered recommendation lists exactly. Score comparisons used `atol=1e-6` and `rtol=1e-5`. Query-level NDCG@10 and candidate recall matched within `1e-10`. The 10.30% movie NDCG@10 improvement over the Notebook 04 replay comes from the historical Notebook 07 comparison. Both selected policies had zero relevant cold items in their frozen top-ten evaluations. Functional cold-anchor, new-user and sparse-history requests returned valid recommendations. [Evaluation and limitations](model_evaluation.md)
 
-The patched candidate installed cleanly on Python 3.13. Ruff, notebook validation and the 54-test suite passed. [Candidate CI](https://github.com/nandan075/Movie_recommender/actions/runs/52699935127) The previous full-catalogue demo ran locally. The v2 offline demo is part of the final release verification. Post-merge checks are tracked with PR #8. [Demo notebook](../examples/CineMatch_Recommendation_Demo.ipynb)
+The patched candidate installed cleanly on Python 3.13. Ruff, notebook validation and the 54-test suite passed. [Candidate CI](https://github.com/nandan075/Movie_recommender/actions/runs/52699935127) All four v2 demo code cells ran offline against the full verified bundle and returned actual search, recommendation, onboarding and cold-anchor results. Post-merge checks are tracked with PR #8. [Demo notebook](../examples/CineMatch_Recommendation_Demo.ipynb)
 
 ## CPU benchmark
 
-The initial installed-wheel benchmark on a 16 GB laptop measured a 67.49 s load, 6.62 GiB peak RSS, and P95 latency of 76.67 ms for movie recommendations and 56.63 ms for personalization. The patched Arrow performance is measured separately from this baseline. [Benchmark setup and comparison](inference_benchmark.md)
+On the 16 GB laptop the v2 run measured a **149.10 s** verified load and **6.54 GiB peak RSS**. Over 100 resident requests per route, movie P50/P95/P99 were **39.60/169.50/665.26 ms** and personalized P50/P95/P99 were **14.76/127.44/295.79 ms**. The earlier 67.49 s load and 76.67/56.63 ms P95 values are retained as a baseline. The v2 run showed slower load and roughly 2.2× higher P95 on a paging WSL guest. [Benchmark setup and comparison](inference_benchmark.md)
 
 ## Publication scope and cost
 
@@ -60,7 +60,7 @@ Use the official clients locally for sign-in and run the Kaggle notebook on the 
 - [x] Dependency security review and targeted fixes completed for the supported inference path.
 - [x] All 19 artifacts and all 5,000 historical ranking cases verified.
 - [x] Clean installation, Ruff and all 54 automated tests passed.
-- [ ] Offline demo and full-model CPU benchmark completed.
+- [x] Offline demo and full-model CPU benchmark completed.
 - [x] Documentation, model reconstruction steps and private publication materials prepared.
 - [ ] PR #8 merged and default branch synchronized.
 - [ ] Post-merge CI and offline model smoke passed.
