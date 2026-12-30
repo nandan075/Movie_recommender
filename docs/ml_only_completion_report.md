@@ -1,88 +1,78 @@
-# CineMatch ML-only completion report
+# CineMatch final completion report
 
-The standalone CPU inference package, frozen model replay, and documentation are ready for review in draft GitHub PR #8. The full-stack history is archived. Publication of the bundled model and the final tagged release awaits redistribution clearance, account access and release review. [Repository](https://github.com/nandan075/Movie_recommender) · [ML-only pull request](https://github.com/nandan075/Movie_recommender/pull/8)
+CineMatch preserves two generations of the recommendation project. The original content-based source is available as **v1.0.0**. The standalone hybrid library uses software version **v2.0.0** and the frozen Notebook 08 model. The full-stack implementation is recoverable through its archival branch. [GitHub repository](https://github.com/nandan075/Movie_recommender)
 
-## Archive and repository structure
+## GitHub versions and archive
 
-The archival branch `archive/fullstack-complete` and annotated tag `fullstack-archive-v0.4` resolve to `343757e53dd983db9fbb281316988a1f3b1fbfe0`. That snapshot includes the Phase 2 and Phase 3 full-stack work and the Phase 4 cloud extension. Shareable work is on `feature/ml-only-release` against `main`. [Archived branch](https://github.com/nandan075/Movie_recommender/tree/archive/fullstack-complete) · [Archived tag](https://github.com/nandan075/Movie_recommender/tree/fullstack-archive-v0.4) · [ML-only branch](https://github.com/nandan075/Movie_recommender/tree/feature/ml-only-release)
+| Branch | Snapshot | Purpose |
+| --- | --- | --- |
+| [`archive/legacy-5000-movies`](https://github.com/nandan075/Movie_recommender/tree/archive/legacy-5000-movies) | `8eaa91925022d7e470aae4fc147afaf72e873784` | [v1.0.0 historical source release](https://github.com/nandan075/Movie_recommender/releases/tag/v1.0.0) |
+| [`archive/fullstack-complete`](https://github.com/nandan075/Movie_recommender/tree/archive/fullstack-complete) | `343757e53dd983db9fbb281316988a1f3b1fbfe0` | Full-stack recovery snapshot, also referenced by `fullstack-archive-v0.4` |
+| [`main`](https://github.com/nandan075/Movie_recommender/tree/main) | Awaiting PR #8 | Standalone v2.0.0 source candidate |
 
-| Path | Contents |
-| --- | --- |
-| `cinematch/` | Public Python API, approved manifest pin, optional revision-pinned Hub loader |
-| `src/`, `configs/`, `requirements.txt` | Original preprocessing, encoders, MF, retrieval, ranking, inference and evaluation |
-| `notebooks/` | Unchanged Notebooks 01–09 and their embedded sources |
-| `scripts/`, `benchmarks/`, `tests/` | Assembly, checksum inspection, full replay, timing and lightweight fixtures |
-| `examples/` | Output-free inference demonstration and private Kaggle metadata |
-| `docs/` and root cards | Architecture, experiments, datasets, selection, reproduction, release checks and citation |
-| `.github/workflows/ml.yml` | Package installation, lint, inference tests and preservation checks |
+The v1.0.0 commit contains the original Flask app, HTML template, README, Python dependency list and former hosting configuration. It selects five similar movies from a precomputed cosine-similarity matrix over a catalogue documented as TMDB 5,000+. The source snapshot references `movies.pkl` and `similarity.pkl` on Google Drive. The file pages identify both artifacts, but their contents and original checksums have yet to be authenticated. The release documents their external dependency. The GitHub release includes the original source archive. [Legacy release notes](https://github.com/nandan075/Movie_recommender/releases/tag/v1.0.0)
 
-The ML branch removes the React client, NestJS and FastAPI HTTP layers, PostgreSQL and Prisma, Redis and BullMQ, accounts, sessions, watchlists, ratings and activity endpoints, application containers, cloud deployment and service-specific tests. The existing inference loader and assembly logic were reused. Private notebook outputs and local environments stay outside Git.
+The full-stack snapshot includes React, NestJS, FastAPI, PostgreSQL and Prisma, Redis, BullMQ, authentication, catalogue and recommendation APIs, watchlists, favorites, ratings, reviews, caching and background jobs. It retains the Phase 1–4 tests, Compose and deployment configurations, externally stored model requirements and recovery instructions. [Archived deployment runbook](https://github.com/nandan075/Movie_recommender/blob/archive/fullstack-complete/docs/phase4_drive_cloud_runbook.md)
 
-## Selected model and artifact scope
+The ML tree removes the application layers and infrastructure. It preserves the original Notebooks 01–09, training sources, `cinematch/` Python API, release and benchmark scripts, tests, cards, evaluation documentation and the output-free inference demonstration. [PR #8](https://github.com/nandan075/Movie_recommender/pull/8) · [Python API](inference_api.md)
 
-`cinematch-08-ecc3331475380f9d` uses the original 1,538,596-movie catalogue, multilingual Sentence-BERT embeddings, a FAISS IVF index (2,048 lists, 64 probes), 64-factor collaborative filtering and metadata signals. The movie `rollback` policy fuses up to 1,000 candidates, shortlists up to 500 through a linear first stage, then reranks with LightGBM LambdaRank. Content handles anchors without collaborative support. Personal `sparse_0` uses the frozen Notebook 04 candidate and LightGBM policy. Preference-based onboarding and popularity handle new and sparse profiles.
+## Model, artifacts and security
 
-The vetted runtime already occupied 5,523,289,381 bytes (5.14 GiB) before conversion and the verified 19 files use the same space afterward. The private delivery ZIP is 5,523,292,397 bytes. The Python wheel is approximately 156 KB and contains code and package metadata. Training artifacts, experimental outputs, checkpoints and private per-query records stay outside the inference bundle. The validated weights, embedding and index bytes remain unchanged. [Architecture](model_architecture.md) · [Per-file artifact hashes and sizes](release_artifacts.json) · [Private assembly](deployment_preparation.md)
+CineMatch v2.0.0 serves **1,538,596 movies** from `cinematch-08-ecc3331475380f9d`. The movie `rollback` route uses up to 1,000 hybrid candidates, a linear first-stage shortlist of up to 500 candidates, and LightGBM LambdaRank. The personalized `sparse_0` route retains the verified Notebook 04 features and ranker. The original pipeline uses 384-dimensional multilingual Sentence-BERT vectors, FAISS semantic search, and 64-factor collaborative filtering. Popularity and preference-based onboarding serve empty and sparse profiles. Notebook 09 is retained as research. [Model architecture](model_architecture.md) · [Model card](../MODEL_CARD.md)
 
-## Evaluation and validation
+All 19 runtime files verified against the pinned manifest. The reviewed runtime occupies 5,523,289,381 bytes (5.14 GiB). Existing artifacts and runtime sources remain byte-identical. The expanded bundle, artifact checksums, cards and runtime dependency list are staged in private local storage. [Artifact inventory](release_artifacts.json) · [Private reconstruction](deployment_preparation.md)
 
-| Selected route | Replayed queries | Historical NDCG@10 | Historical recall@10 | Historical precision@10 | Historical candidate recall |
+PyArrow moved to **27.0.0** and the build backend to **setuptools 84.2.1**, covering the published Arrow/Brotli and setuptools fixes reviewed for this release. The remaining known advisories concern TorchScript, LightGBM contribution prediction and optional Pillow ImageMath. These paths are outside supported CineMatch inference. Model loading verifies the exact trusted files before invoking native readers. [Dependency security review](dependency_security.md)
+
+## Replayed evaluation and tests
+
+| Notebook 08 route | Replayed queries | Historical NDCG@10 | Recall@10 | Precision@10 | Candidate recall |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Movie `rollback` | 2,500 | 0.075294 | 0.009296 | 0.07336 | 25.86% |
 | Personal `sparse_0` | 2,500 | 0.214135 | 0.044096 | 0.19888 | 17.13% |
 
-The installed wheel reproduced all 5,000 ordered top-10 result lists, with score comparisons at `atol=1e-6` and `rtol=1e-5`, and the compared metrics within `1e-10`. The compared metrics were query-level NDCG@10 and candidate recall for the saved Notebook 08 cohorts. The historical 10.30% movie NDCG@10 improvement over the Notebook 04 replay was recorded by Notebook 07. Both selected policies had zero relevant cold items in the held-out top ten. Notebook 09’s complete saved run also retained both Notebook 08 policies. All 18 files listed in its run manifest verified. [Historical evaluation](model_evaluation.md) · [Cold-start experiments](notebook09_implementation_report.md)
+The installed v2 wheel with patched PyArrow reproduced all **5,000** ordered recommendation lists exactly. Score comparisons used `atol=1e-6` and `rtol=1e-5`. Query-level NDCG@10 and candidate recall matched within `1e-10`. The 10.30% movie NDCG@10 improvement over the Notebook 04 replay comes from the historical Notebook 07 comparison. Both selected policies had zero relevant cold items in their frozen top-ten evaluations. Functional cold-anchor, new-user and sparse-history requests returned valid recommendations. [Evaluation and limitations](model_evaluation.md)
 
-GitHub Actions verified a fresh Python 3.13 CPU installation and imported the installed package outside its checkout. The workflow checked original sources against the archived ML baseline, ran Ruff lint and formatting checks, installed-package import smoke checks, all 54 Python tests and notebook validation. Notebook 09's frozen reporting code emitted one pandas concatenation deprecation warning. A separate, fresh local Linux virtual environment also passed `pip check` and imported the installed package from site-packages. Tests cover both ranking modes, top-K and ID bounds, empty and sparse histories, cold examples, duplicate results, checked manifests and local and cached loading. [Verified Actions run](https://github.com/nandan075/Movie_recommender/actions/runs/52695175130) · [ML workflow](https://github.com/nandan075/Movie_recommender/actions/workflows/ml.yml)
+The patched candidate installed cleanly on Python 3.13. Ruff, notebook validation and the 54-test suite passed. [Candidate CI](https://github.com/nandan075/Movie_recommender/actions/runs/52699935127) The previous full-catalogue demo ran locally. The v2 offline demo is part of the final release verification. Post-merge checks are tracked with PR #8. [Demo notebook](../examples/CineMatch_Recommendation_Demo.ipynb)
 
-The demonstration notebook ran all four code cells in the fresh Linux environment against the full approved bundle. It displayed actual search, similar-movie, personalized, new-user and cold-anchor results. The run used an offline kernel and kept the executed output in private local storage. [Demo notebook](../examples/CineMatch_Recommendation_Demo.ipynb)
+## CPU benchmark
 
-## Installed CPU benchmark
+The initial installed-wheel benchmark on a 16 GB laptop measured a 67.49 s load, 6.62 GiB peak RSS, and P95 latency of 76.67 ms for movie recommendations and 56.63 ms for personalization. The patched Arrow performance is measured separately from this baseline. [Benchmark setup and comparison](inference_benchmark.md)
 
-Verification and load took **67.49 s**. The loaded model held **6,313.41 MiB RSS** and peaked at **6,778.04 MiB RSS** inside WSL2 on the existing 16 GB Windows laptop. Each route was measured over 100 sequential resident top-ten requests using four CPU threads. Cold-anchor, onboarding and sparse history checks returned results with the full model. [Benchmark protocol](inference_benchmark.md)
+## Publication scope and cost
 
-| Route | P50 | P95 | P99 |
-| --- | ---: | ---: | ---: |
-| Movie | 34.01 ms | 76.67 ms | 452.39 ms |
-| Personalized | 11.17 ms | 56.63 ms | 136.96 ms |
+The **MIT** license covers original software. MovieLens 32M permits research and redistribution of qualifying transformations with the same license conditions and acknowledgment. Permission is required for commercial or revenue-bearing use. The exact TMDB-derived snapshot and associated rights for catalogue redistribution or transfer of the combined derived model remain unverified. The private release contains catalogue fields, embeddings, indexes, factor weights, rankers and training interactions, so model publication requires clearance covering the whole payload. [Data card](../DATA_CARD.md) · [Dataset terms and provenance](dataset_documentation.md)
 
-## Rights, publication and expenditure
-
-MovieLens 32M permits research under GroupLens conditions. Redistribution and transformations carry those conditions, and revenue use requires permission. The exact TMDB-derived source was identified and fingerprinted. Redistribution rights for its catalogue fields and derivative artifacts, including embeddings, indexes and learned weights, remain unverified. The repository's MIT license covers original code and documentation. Use only authorized saved notebook outputs for local reconstruction. Dependency advisories on the pinned release environment are recorded in the publication guide and require review before general distribution. [Dataset terms](../DATA_CARD.md) · [Publication guide](publication.md)
-
-| Publication target | Status |
+| Platform | Publication status |
 | --- | --- |
-| GitHub archive | Branch and tag pushed and verified against the archived commit |
-| GitHub standalone code | Draft PR #8 and feature branch published for review |
-| GitHub release `v1.0.0` | Awaiting release gates and merge authorization |
-| Hugging Face model | Awaiting rights clearance and authenticated publisher access |
-| Kaggle model or dataset | Awaiting rights clearance and authenticated publisher access |
-| Kaggle inference notebook | Source prepared in GitHub. Kaggle execution and publication await the authorized model and account |
+| GitHub source | GITHUB_Standalone v2.0.0 source candidate |
+| Hugging Face model | Awaiting documented transfer rights and authenticated publisher access |
+| Kaggle model or dataset | Awaiting documented transfer rights and authenticated publisher access |
+| Kaggle demo | Source and private local execution verified. Kaggle runtime and outputs await the authorized attached model and account |
 
-Actual expenditure was **₹0**. Verification used the existing laptop, existing saved outputs and standard GitHub Actions. The CPU benchmark measures one resident model. High tail latency, shared memory constraints and weak cold relevance limit the supported scenarios.
+Use the official clients locally for sign-in and run the Kaggle notebook on the verified CPU runtime before publishing. Once published, record real model revisions and notebook URLs after download and inference checks. Actual expenditure was **₹0**. [Publication and authentication instructions](publication.md)
 
 ## Acceptance checklist
 
-- [x] Full-stack snapshot archived, pushed and recovered by Git refs.
-- [x] Application code removed from the ML feature branch.
-- [x] Notebooks 01–09 and their original training and experiment history preserved.
-- [x] Notebook 08 architecture, weights and selected policies preserved.
-- [x] Standalone Python installation verified.
-- [x] Movie-to-movie recommendation verified.
-- [x] Personalized recommendation verified.
-- [x] All 5,000 historical cases matched frozen rankings.
-- [x] Runtime artifact inventory and hashes verified.
-- [x] CPU memory and latency documented.
-- [ ] Hugging Face model published and verified.
-- [ ] Kaggle artifact and demo published and verified.
-- [x] Documentation, notebook, reconstruction instructions and publication checklist complete.
-- [ ] Dataset and model artifact redistribution clearance.
-- [x] GitHub Python CI passed.
-- [ ] Final GitHub release published.
+- [x] Original source verified, archived and released as v1.0.0.
+- [x] Full-stack archive, deployment configuration and recovery tag verified.
+- [x] v2 package metadata, model architecture, frozen weights and nine notebooks preserved.
+- [x] Dependency security review and targeted fixes completed for the supported inference path.
+- [x] All 19 artifacts and all 5,000 historical ranking cases verified.
+- [x] Clean installation, Ruff and all 54 automated tests passed.
+- [ ] Offline demo and full-model CPU benchmark completed.
+- [x] Documentation, model reconstruction steps and private publication materials prepared.
+- [ ] PR #8 merged and default branch synchronized.
+- [ ] Post-merge CI and offline model smoke passed.
+- [ ] Exactly two formal GitHub releases are published.
+- [ ] Rights cleared for external transfer of the trained bundle.
+- [ ] Hugging Face model and Kaggle artifacts published and independently downloaded.
+- [ ] Kaggle demo published, run against authorized artifacts and linked across platforms.
+- [x] Local package and archival snapshots delivered without PyPI, a web deployment or retraining.
 - [x] Zero expenditure.
 
 ## Resume bullets
 
-- Packaged a CPU-based hybrid recommender over 1.54 million canonical movies using multilingual Sentence-BERT, FAISS, 64-factor matrix factorization and LightGBM LambdaRank.
-- Verified exact ranking compatibility on 5,000 historical queries across two recommendation modes, reproducing NDCG@10 of 0.075294 for movie recommendations and 0.214135 for personalization.
-- Implemented checksum-verified model loading, added 19 package tests to a 54-test suite, and measured resident CPU top-10 P95 latency of 76.67 ms for movie recommendations and 56.63 ms for personalization on a 16 GB laptop.
+- Built and packaged a CPU-based hybrid recommender over **1.54 million movies** using multilingual Sentence-BERT, FAISS, 64-factor matrix factorization and LightGBM LambdaRank.
+- Reproduced **5,000 frozen recommendation rankings** across two product paths, validating historical NDCG@10 of **0.075294** for movie recommendations and **0.214135** for personalization.
+- Added **19 package tests** to a **54-test suite**, verified a 5.14 GiB inference bundle, and profiled resident CPU ranking and peak memory on a 16 GB laptop.
