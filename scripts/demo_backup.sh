@@ -31,7 +31,7 @@ require_restore_target() {
     label="$(docker inspect --type container --format \
         '{{ index .Config.Labels "com.docker.compose.project" }}:{{ index .Config.Labels "com.docker.compose.service" }}' \
         "$container")"
-    if [[ "$label" != cinematch-phase4:db && "$label" != cinematch-phase4-recovery:db ]]; then
+    if [[ "$label" != cinematch-phase4:db && "$label" != cinematch-phase4-recovery:db && "$label" != cinematch-phase4-cloud:db ]]; then
         echo "Restore requires a CineMatch demo or recovery PostgreSQL container" >&2
         exit 1
     fi
@@ -69,7 +69,9 @@ BEGIN
     END IF;
 END $$;
 SQL
-        pg pg_restore --data-only --exit-on-error --no-owner --no-acl --single-transaction < "$archive"
+        pg pg_restore --data-only --schema=public --strict-names \
+            --table=CatalogSnapshot --table=Genre --table=Movie --table=ExternalMovieId --table=MovieGenre \
+            --exit-on-error --no-owner --no-acl --single-transaction < "$archive"
         pg psql -X -v ON_ERROR_STOP=1 <<'SQL'
 SELECT setval(pg_get_serial_sequence('"Movie"', 'id'), max(id)) FROM "Movie";
 SELECT setval(pg_get_serial_sequence('"Genre"', 'id'), max(id)) FROM "Genre";

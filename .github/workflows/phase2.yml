@@ -2,7 +2,11 @@ name: CineMatch application checks
 on:
   pull_request:
   push:
-    branches: [feature/phase2-backend-development, feature/phase3-frontend-production-readiness, feature/phase4-zero-cost-deployment]
+    branches:
+      - feature/phase2-backend-development
+      - feature/phase3-frontend-production-readiness
+      - feature/phase4-zero-cost-deployment
+      - feature/phase4-google-drive-cloud-feasibility
 permissions:
   contents: read
 jobs:
@@ -73,7 +77,7 @@ jobs:
       TLS_DIR: /tmp/cinematch-ci-tls
     steps:
       - uses: actions/checkout@v4
-      - run: bash -n scripts/demo.sh && bash -n scripts/demo_backup.sh
+      - run: bash -n scripts/demo.sh && bash -n scripts/demo_backup.sh && bash -n scripts/cloud.sh
       - run: docker compose config --quiet
       - run: |
           mkdir -p "$TLS_DIR"
@@ -90,6 +94,45 @@ jobs:
             docker compose --env-file "$RUNNER_TEMP/cinematch.env" -p cinematch-phase4 \
               -f docker-compose.yml -f infrastructure/compose.production.yml -f infrastructure/compose.demo.yml \
               config --format json | python3 scripts/demo_config.py
+            docker compose --env-file "$RUNNER_TEMP/cinematch.env" -p cinematch-phase4-cloud \
+              -f docker-compose.yml -f infrastructure/compose.production.yml -f infrastructure/compose.demo.yml \
+              -f infrastructure/compose.cloud-pilot.yml config --format json | \
+              python3 scripts/demo_config.py --model-path "$RUNNER_TEMP/catalogue"
           )
           docker compose -f docker-compose.yml -f infrastructure/compose.production.yml run --rm --no-deps proxy nginx -t
       - run: docker compose -f docker-compose.yml -f infrastructure/compose.production.yml build
+  arm64-smoke:
+    if: >-
+      github.event.repository.private == false &&
+      (github.ref_name == 'feature/phase4-google-drive-cloud-feasibility' ||
+       github.head_ref == 'feature/phase4-google-drive-cloud-feasibility')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    env:
+      DOCKER_DEFAULT_PLATFORM: linux/arm64
+      JWT_SECRET: fixture-ci-documentation-only-key-not-for-deployment
+      POSTGRES_PASSWORD: fixture-ci
+      LOAD_MODEL: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native ARM64 images without private data
+        run: |
+          test "$(uname -m)" = aarch64
+          docker compose -p cinematch-arm-smoke build backend frontend ml
+      - name: Load frozen ARM64 runtime libraries
+        run: |
+          docker run --rm --network none --entrypoint python cinematch-arm-smoke-ml -c '
+          import platform
+          import faiss, joblib, lightgbm, numpy, pandas, psutil, pyarrow, scipy, sklearn, torch
+          from app.main import app
+          assert platform.machine() == "aarch64"
+          assert torch.__version__ == "2.11.0+cpu"
+          assert app is not None
+          print("Native ARM64 inference libraries and FastAPI imported successfully")
+          '
+          docker run --rm --network none --entrypoint node cinematch-arm-smoke-backend -e '
+          if (process.arch !== "arm64") process.exit(1);
+          require("/app/node_modules/.prisma/client/libquery_engine-linux-arm64-openssl-3.0.x.so.node");
+          console.log("Native ARM64 Prisma engine loaded");
+          '
+          docker run --rm --network none --entrypoint nginx cinematch-arm-smoke-frontend -t
