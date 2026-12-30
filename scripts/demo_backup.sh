@@ -69,7 +69,9 @@ BEGIN
     END IF;
 END $$;
 SQL
-        pg pg_restore --data-only --exit-on-error --no-owner --no-acl --single-transaction < "$archive"
+        pg pg_restore --data-only --schema=public --strict-names \
+            --table=CatalogSnapshot --table=Genre --table=Movie --table=ExternalMovieId --table=MovieGenre \
+            --exit-on-error --no-owner --no-acl --single-transaction < "$archive"
         pg psql -X -v ON_ERROR_STOP=1 <<'SQL'
 SELECT setval(pg_get_serial_sequence('"Movie"', 'id'), max(id)) FROM "Movie";
 SELECT setval(pg_get_serial_sequence('"Genre"', 'id'), max(id)) FROM "Genre";

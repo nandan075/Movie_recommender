@@ -85,6 +85,14 @@ def test_rejects_configuration_drift(config, path, value):
         validate(config)
 
 
+def test_cloud_model_mount_must_match_the_persistent_cache(config):
+    from pathlib import Path
+
+    validate(config, model_path=Path("/tmp/demo"))
+    with pytest.raises(InvalidDemo, match="managed persistent model path"):
+        validate(config, model_path=Path("/tmp/different"))
+
+
 def test_prerequisites_are_checked_for_launch(config):
     with pytest.raises(InvalidDemo, match="TLS pair"):
         validate(config, check_files=True)

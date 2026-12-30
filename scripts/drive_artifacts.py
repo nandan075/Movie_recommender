@@ -89,10 +89,15 @@ def drive_token(path):
     else:
         raise ArtifactError("Use a Google authorized-user or service-account credential file")
 
+    refresh = RefreshRequest()
+
+    def refresh_request(*args, **kwargs):
+        return refresh(*args, **{**kwargs, "timeout": 45})
+
     def token():
         if not credentials.valid:
             try:
-                credentials.refresh(RefreshRequest())
+                credentials.refresh(refresh_request)
             except TransportError:
                 raise RetryTransfer from None
             except RefreshError as error:

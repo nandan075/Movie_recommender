@@ -53,7 +53,11 @@ case "$action" in
         bash scripts/demo_backup.sh restore-catalogue cinematch-phase4-cloud-db-1 "$cache/catalogue/current"
         ;;
     up)
-        "$python" -m scripts.drive_artifacts verify-model "$CINEMATCH_CLOUD_MODEL_DIR"
+        if [[ -n "$drive_config" ]]; then
+            "$python" -m scripts.drive_artifacts fetch "$drive_config" model "$cache/model"
+        else
+            "$python" -m scripts.drive_artifacts verify-model "$CINEMATCH_CLOUD_MODEL_DIR"
+        fi
         demo up
         ;;
     *)
