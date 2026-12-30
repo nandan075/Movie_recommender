@@ -30,7 +30,8 @@ jobs:
         run: git diff --exit-code refs/tags/v0.3.0-phase3 -- src notebooks configs requirements.txt tools/build_notebooks.py
       - name: Install the package and CPU dependencies
         run: |
-          python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu '.[test,hub]'
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.11.0+cpu'
+          python -m pip install '.[test,hub]'
           python -m pip check
       - name: Check maintained release code
         run: |
