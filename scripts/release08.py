@@ -174,9 +174,32 @@ def replay(root, validation, info, dest):
             print(mode, len(cohort), "rankings, scores and metrics matched")
 
 
+def release_inventory(root):
+    from src.inference.artifacts import verify
+
+    manifest = approved(root)
+    entries = manifest["artifacts"] + [
+        {
+            "filename": "manifest.json",
+            "bytes": (root / "manifest.json").stat().st_size,
+            "sha256": digest(root / "manifest.json"),
+        }
+    ]
+    verify(root, entries[:-1])
+    return {
+        "model_version": manifest["version"],
+        "catalogue_rows": COUNT,
+        "selection": manifest["selection"],
+        "identity": manifest["identity"],
+        "reviewed_nb08_manifest_sha256": REFERENCE,
+        "runtime_files": entries,
+        "total_bytes": sum(row["bytes"] for row in entries),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["reference", "check", "assemble", "replay"])
+    parser.add_argument("action", choices=["reference", "check", "assemble", "verify", "replay"])
     parser.add_argument(
         "--inputs",
         type=Path,
@@ -187,6 +210,9 @@ def main():
     )
     args = parser.parse_args()
     try:
+        if args.action == "verify":
+            print(json.dumps(release_inventory(args.dest), indent=2))
+            return
         if args.action == "reference":
             reference(args.inputs, summarize=True)
             return
